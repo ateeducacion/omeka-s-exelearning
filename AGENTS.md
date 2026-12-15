@@ -60,7 +60,6 @@ skills and the accepted architecture decisions.
 | `elpx-editor-boundaries` | ZIP extraction, content proxy, preview and editor messages |
 | `add-service`, `add-route`, `add-event` | Concrete integration procedures |
 | `verify`, `release`, `i18n` | Verification, packaging and translation workflows |
-| `security-audit` | Vulnerability investigation (existing vendored skill) |
 | `github-actions-hardening` | CI workflow review and changes |
 
 For durable architecture decisions and significant cross-cutting changes, read
