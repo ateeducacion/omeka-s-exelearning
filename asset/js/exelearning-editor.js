@@ -385,18 +385,12 @@
          * @param {object} data The message data.
          */
         onSaveComplete: function(data) {
-            // Saving creates a NEW extraction hash and deletes the old one, so
-            // every element still pointing at the old hash (the preview iframe
-            // AND the "open in new tab"/"fullscreen" link) must be repointed —
-            // otherwise the stale links 404 against the now-deleted extraction.
-            // Use window.exelearningContentBase (set by the page's inline script)
-            // so the playground SW scope prefix is preserved.
-            // Only the edited media's viewer: a public item page can show
-            // several eXeLearning media, each with its own extraction.
-            var viewer = document.getElementById('exelearning-viewer-' + this.currentMediaId);
-            if (data.contentPath && viewer) {
+            // Save replaces the extraction hash. Refresh every copy of this media,
+            // including detached links, and preserve the Playground scope.
+            if (data.contentPath) {
                 var base = window.exelearningContentBase || window.location.origin;
-                viewer.querySelectorAll('[data-exe-content-path]').forEach(function(el) {
+                var viewer = '.exelearning-viewer[data-media-id="' + Number(this.currentMediaId) + '"]';
+                document.querySelectorAll(viewer + ' [data-exe-content-path]').forEach(function(el) {
                     var path = data.contentPath;
                     if (el.tagName === 'A') {
                         path = path.replace(/\/content\/([a-f0-9]{40})\/index\.html/, '/viewer/$1');

@@ -435,16 +435,17 @@ class ExeLearningRendererTest extends TestCase
         $this->assertSame(1, preg_match('#<script>(\(function\(\)\{var h=.*?)</script>#s', $html, $m));
 
         $js = 'var window={location:{href:' . json_encode($href) . '}};'
-            . 'var document={getElementById:function(){return null;}};'
-            . $m[1] . ';process.stdout.write(window.exelearningContentBase);';
-        $file = tempnam(sys_get_temp_dir(), 'exe-base-') . '.js';
+            . 'var frame={tagName:"IFRAME",getAttribute:()=>"/lesson"};'
+            . 'var document={currentScript:{closest:()=>({querySelectorAll:()=>[frame]})}};'
+            . $m[1] . ';process.stdout.write(frame.src);';
+        $file = tempnam(sys_get_temp_dir(), 'exe-base-');
         file_put_contents($file, $js);
         try {
             $out = shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file));
         } finally {
             @unlink($file);
         }
-        $this->assertSame($expected, $out);
+        $this->assertSame($expected . '/lesson', $out);
     }
 
     public function contentBaseProvider(): array
@@ -482,8 +483,8 @@ class ExeLearningRendererTest extends TestCase
 
         $result = $renderer->render(new \Laminas\View\Renderer\PhpRenderer(), $media);
 
-        $this->assertStringContainsString('id="exelearning-viewer-42"', $result);
-        $this->assertStringContainsString('getElementById("exelearning-viewer-42")', $result);
+        $this->assertStringContainsString('class="exelearning-viewer" data-media-id="42"', $result);
+        $this->assertStringContainsString('document.currentScript?.closest(".exelearning-viewer")', $result);
         // Both the iframe and the open-in-new-tab link are resolved by that one
         // scoped pass, not by a document-wide query.
         $this->assertStringNotContainsString('document.querySelectorAll', $result);
@@ -783,7 +784,7 @@ class ExeLearningRendererTest extends TestCase
         $this->assertStringNotContainsString('allow-same-origin', $result);
         $this->assertStringNotContainsString('allow-popups', $result);
         $this->assertStringContainsString('data-exe-content-path="/exelearning/viewer/' . $hash . '"', $result);
-        $this->assertStringContainsString('data-target="exelearning-iframe-1-player"', $result);
+        $this->assertStringContainsString('<div class="exelearning-player"><iframe ', $result);
         $this->assertContains('/modules/ExeLearning/js/exe_external_media/exe-external-media-host.min.js', $view->headScript()->files);
         $this->assertStringContainsString('referrerpolicy="no-referrer"', $result);
     }

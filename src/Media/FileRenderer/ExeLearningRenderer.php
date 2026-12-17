@@ -99,12 +99,8 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             DownloadFormats::enqueueDownloadAssets($view);
         }
 
-        $iframeId = 'exelearning-iframe-' . $media->id();
-        $viewerId = 'exelearning-viewer-' . $media->id();
-
-        // Build HTML
-        $html = '<div class="exelearning-viewer" id="' . $viewerId . '" ';
-        $html .= 'data-media-id="' . $media->id() . '">';
+        // The same media may appear in several blocks on the page.
+        $html = '<div class="exelearning-viewer" data-media-id="' . (int) $media->id() . '">';
 
         // Toolbar
         $html .= '<div class="exelearning-toolbar">';
@@ -128,8 +124,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $html .= '</a>';
 
         // Fullscreen button
-        $html .= '<button type="button" class="button exelearning-fullscreen-btn" ';
-        $html .= 'data-target="' . $iframeId . '-player">';
+        $html .= '<button type="button" class="button exelearning-fullscreen-btn">';
         $html .= '<span class="o-icon-exelearning-fullscreen" aria-hidden="true"></span>';
         $html .= '<span>' . $view->escapeHtml($view->translate('Fullscreen')) . '</span>';
         $html .= '</button>';
@@ -146,10 +141,9 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $html .= '</div>'; // toolbar
 
         // Fullscreen must include the trusted player positioned beside the sandboxed iframe.
-        $html .= '<div class="exelearning-player" id="' . $iframeId . '-player">';
+        $html .= '<div class="exelearning-player">';
         $html .= '<iframe ';
         $html .= 'title="' . $view->escapeHtmlAttr($media->displayTitle()) . '" ';
-        $html .= 'id="' . $iframeId . '" ';
         $html .= 'data-exe-content-path="' . $view->escapeHtmlAttr($contentPath) . '" ';
         $html .= 'class="exelearning-iframe" ';
         $html .= 'style="width: 100%; height: ' . (int) $config['height'] . 'px; border: none;" ';
@@ -169,7 +163,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $html .= '["/admin/","/s/","/api/"].forEach(function(m){var i=h.indexOf(m);if(i!==-1&&(e===-1||i<e))e=i;});';
         $html .= 'if(e!==-1)b=h.substring(0,e);';
         $html .= 'window.exelearningContentBase=b;';
-        $html .= 'var r=document.getElementById("' . $viewerId . '");';
+        $html .= 'var r=document.currentScript?.closest(".exelearning-viewer");';
         $html .= 'if(!r)return;';
         $html .= 'r.querySelectorAll("[data-exe-content-path]").forEach(function(el){';
         $html .= 'var u=b+el.getAttribute("data-exe-content-path");';

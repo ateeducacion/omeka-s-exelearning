@@ -52,13 +52,14 @@ No new setting or upgrade migration. Register the routes and factories in `confi
 
 ## Admin UI impact
 
-The editor keeps its own origin. A successful save updates the iframe and new-tab link for that
-media only. The current teacher-mode flag survives the replacement.
+A successful save updates each iframe and new-tab link for the edited media, including repeated
+blocks. Each copy keeps its teacher-mode flag.
 
 ## Public rendering impact
 
-The media renderer and `view/exelearning/viewer.phtml` load the same host bundle. Fullscreen
-includes both the iframe and its separate player. The player supplies an error link if needed.
+Both views use the same host bundle to track the module's sandboxed package frames. Each
+fullscreen button targets its own wrapper, including the iframe and separate player.
+The player supplies an error link if needed.
 
 ## Content proxy impact
 

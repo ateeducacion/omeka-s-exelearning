@@ -7,6 +7,13 @@ iframe at `/exelearning/content/{hash}/index.html`. The two frames and the HTML 
 sandbox tokens. Author and theme scripts run without a permission prompt. Even a direct navigation to
 the HTML has an opaque origin. The direct URL has no parent to play an external video.
 
+The module calls `window.exeExternalMediaHost.observe('.exelearning-player iframe.exelearning-iframe[sandbox]')`
+once per page. The shared host tracks added, replaced and removed frames and handles the media
+channel with its strict provider policy and inline placement. Omeka owns the wrapper, fullscreen
+control and URLs. For custom themes use `.exelearning-viewer[data-media-id="42"]` and
+`.exelearning-iframe`. The same item can appear in more than one block, so the former per-media
+DOM IDs have been removed.
+
 The trusted host controls the provider, URL and position of an external player. Only supported
 providers are eligible. The course's `frame-src 'self'` keeps the browser from making an early
 request for a provider iframe. Author code can still contact other sites, for example through
@@ -65,6 +72,9 @@ Confirm the site path and ownership first. Keep the published `files/exelearning
 - Edit a text iDevice without saving. Check the change in the preview panel and detached tab,
   reopen after another edit, and inspect network traffic. Neither preview should send a ZIP or
   change the published item. Save explicitly and check the new content in both published views.
+- Render the same media in two blocks alongside another item. Open the second copy in fullscreen
+  and confirm its video stays inside. After saving, both copies and their new-tab links should
+  use the new hash. The other item should keep its old URL.
 - A video GET with `Range: bytes=0-63` should return 206 and 64 bytes. A start past the end should
   return 416 with the full size. The controller releases the session lock and removable PHP output
   buffers before streaming. Keep non-removable output filters and compression off these routes.
@@ -84,7 +94,7 @@ The check compares `AssetResponse.php` and its license and rejects the obsolete 
 `--check` to regenerate the namespaced copy, then check it again. Omeka owns ZIP validation,
 file lookup, permissions, session handling and response headers.
 
-From [eXeLearning f2cc20560](https://github.com/ateeducacion/exelearning/tree/f2cc2056055f855c91c9db584ccf16d7aa9b037a)
+From [eXeLearning 718990b39](https://github.com/ateeducacion/exelearning/tree/718990b39f3bbc9dcaf7288af449287039b7e430)
 run
 
 ```sh
@@ -93,5 +103,6 @@ bun run bundle:external-media
 diff -r public/app/common/exe_external_media/dist "$MODULE/asset/js/exe_external_media"
 ```
 
-The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `make test-js` in
-the module to verify the pinned build hash and the browser-side integration tests.
+The adapter uses player `1.2.0-rc.2`, protocol 1, with `inline-slot-v1` and `viewer-lifecycle-v1`.
+The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `make test-js`
+in the module to verify the pinned build hash and run the integration tests.
