@@ -33,7 +33,7 @@ Omeka S module for eXeLearning content management. Upload, view and edit eXeLear
 
 ### Server Configuration (nginx)
 
-Apply [the nginx rules](data/nginx-exelearning.conf) with your installation prefix. Direct access to extracted documents must return 403 or 404. Keep the CSP response header on the content and preview routes.
+Apply [the nginx rules](data/nginx-exelearning.conf) with your installation prefix. Direct access to extracted documents must return 403 or 404. Keep the CSP response header on the content route.
 
 ```nginx
 # Block direct access to extracted files and uploaded styles
@@ -46,9 +46,6 @@ location ^~ /files/exelearning-styles/ {
 
 # Route content proxy and style assets to PHP
 location ^~ /exelearning/content/ {
-    try_files $uri /index.php$is_args$args;
-}
-location ^~ /exelearning/preview/ {
     try_files $uri /index.php$is_args$args;
 }
 location ^~ /exelearning/styles/ {

@@ -62,6 +62,9 @@ class ModuleTest extends TestCase
         $this->assertIsArray($config);
         $this->assertArrayHasKey('controllers', $config);
         $this->assertArrayHasKey('router', $config);
+        $routes = $config['router']['routes'];
+        $this->assertArrayNotHasKey('exelearning-preview', $routes);
+        $this->assertArrayNotHasKey('preview-session', $routes['exelearning-api']['child_routes']);
     }
 
     public function testRendererIsRegisteredWhereOmekaResolvesTheRendererColumn(): void

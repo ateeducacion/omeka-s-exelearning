@@ -22,7 +22,6 @@ return [
             Controller\ApiController::class => Controller\ApiControllerFactory::class,
             Controller\EditorController::class => Controller\EditorControllerFactory::class,
             Controller\ContentController::class => Controller\ContentControllerFactory::class,
-            Controller\PreviewSessionController::class => Controller\PreviewSessionControllerFactory::class,
             Controller\StylesServeController::class => Controller\StylesServeControllerFactory::class,
             Controller\Admin\StylesController::class => Controller\Admin\StylesControllerFactory::class,
         ],
@@ -30,7 +29,6 @@ return [
             'ExeLearning\Controller\Editor' => Controller\EditorController::class,
             'ExeLearning\Controller\Api' => Controller\ApiController::class,
             'ExeLearning\Controller\Content' => Controller\ContentController::class,
-            'ExeLearning\Controller\PreviewSession' => Controller\PreviewSessionController::class,
             'ExeLearning\Controller\StylesServe' => Controller\StylesServeController::class,
             'ExeLearning\Controller\Admin\Styles' => Controller\Admin\StylesController::class,
         ],
@@ -39,7 +37,6 @@ return [
     'service_manager' => [
         'factories' => [
             Service\ElpFileService::class => Service\ElpFileServiceFactory::class,
-            Service\PreviewSnapshotStore::class => Service\PreviewSnapshotStoreFactory::class,
             Service\StylesService::class => Service\StylesServiceFactory::class,
         ],
     ],
@@ -106,18 +103,6 @@ return [
                     ],
                 ],
             ],
-            'exelearning-preview' => [
-                'type' => Regex::class,
-                'options' => [
-                    'regex' => '/exelearning/preview/(?<previewId>[a-f0-9-]{36})(?:/(?<file>.*))?',
-                    'spec' => '/exelearning/preview/%previewId%/%file%',
-                    'defaults' => [
-                        '__NAMESPACE__' => 'ExeLearning\Controller',
-                        'controller' => 'Content',
-                        'action' => 'preview',
-                    ],
-                ],
-            ],
             // Public anonymous export bootstrap. Hidden iframe loaded by the
             // download split-button JS — no admin auth, export-only.
             'exelearning-export' => [
@@ -155,14 +140,6 @@ return [
                 ],
                 'may_terminate' => false,
                 'child_routes' => [
-                    'preview-session' => [
-                        'type' => Segment::class,
-                        'options' => [
-                            'route' => '/preview-session/:id[/:previewId]',
-                            'constraints' => ['id' => '[1-9]\d*', 'previewId' => '[a-f0-9-]{36}'],
-                            'defaults' => ['controller' => 'PreviewSession', 'action' => 'manage'],
-                        ],
-                    ],
                     'save' => [
                         'type' => Segment::class,
                         'options' => [

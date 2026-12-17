@@ -92,10 +92,9 @@ Three rules this module already enforces; keep them intact.
    validates the 40-hex-character SHA1, rejects `..`, and sets the CSP and
    `X-Content-Type-Options` headers.
 2. **Validate CSRF** with `CsrfValidationTrait`. Accept the `csrf` POST field or the
-   `X-CSRF-Token` header. Reject missing tokens. Keep preview management in its own session
-   namespace and keep tokens out of URLs and the anonymous export configuration.
+   `X-CSRF-Token` header. Reject missing tokens. Keep tokens out of URLs
+   and the anonymous export configuration.
 3. **Check the media permission** with `EditPermission::userCanEdit()` on each write.
-   A preview replacement or revocation also needs its original owner and media ID.
 
 ## Base paths and the Playground
 

@@ -32,15 +32,13 @@ for URL shapes, library revisions and reproducible deployment checks.
 
 ## Affected areas
 
-The changes below refer to `68ebe8b`. The two PHP classes under `lib/content-delivery` and
-the browser files under `asset/js/exe_external_media` are distributed with the module.
+The module distributes the namespaced `AssetResponse` class, its license and the browser
+files under `asset/js/exe_external_media`.
 
 ## Data model or storage impact
 
-`PreviewSnapshotStore` uses private, site-specific temporary storage. A random ID selects a
-directory. Each upload extracts to a new revision. Publish its metadata by renaming the pointer
-only after successful validation. A replacement can temporarily require space for two revisions
-and the incoming ZIP. No database changes.
+No database or file migration. Unsaved preview uses the editor's browser resources. Earlier
+test builds could leave temporary files. See [cleanup instructions](../../../preview-serving-contract.md#local-preview-and-upgrades).
 
 ## Omeka S resource/media impact
 
@@ -71,23 +69,19 @@ to extracted files blocked when deploying the updated server configuration.
 
 ## Embedded editor impact
 
-The matching browser editor previews locally. `PreviewSessionController` supports editors
-that use the HTTP snapshot protocol. Only an authenticated edit bootstrap provides management
-credentials. The existing worker restriction for older editors still applies.
+The static editor previews locally in a panel or another tab. The module supplies save credentials
+only to authorized editors. The anonymous export bootstrap continues to block service workers.
 
 ## Security considerations
 
-Check the method, identity, CSRF token and `EditPermission` before a snapshot write. Bind
-replacement and deletion to the original owner and media. Reject unsafe paths, forbidden
-extensions and collisions before publication. Keep the editor's message source and origin
-checks. Test a direct HTML request as well as a framed one.
+Check the method, identity, CSRF token and `EditPermission` on writes. Preserve the existing
+ZIP and path checks on upload. Keep the editor's message source and origin checks. Test
+a direct HTML request as well as a framed one.
 
 ## Privacy considerations
 
-Temporary metadata holds the owner ID, media ID and revision. Anyone with the unguessable
-URL can read a live draft. Revocation removes its pointer. Idle drafts expire after 30 minutes
-and the next upload collects expired files. Include leftover temporary files in host cleanup
-after uninstall. External images, scripts and media may contact providers.
+The published content hash grants access to the files. External images, scripts and media may
+contact providers. The module stores no temporary copy of an unsaved preview.
 
 ## Accessibility considerations
 
@@ -102,7 +96,7 @@ translation fallbacks. No new module catalog entries.
 ## Backward compatibility
 
 Keep published hashes, metadata, source downloads, JSON-LD URLs and teacher mode. Older Unix
-files with literal question marks still resolve. New preview ZIPs require portable names.
+files with literal question marks still resolve.
 Courses depending on the site's storage, direct window access or unsupported external frames
 need adaptation. The editor pin has not changed.
 
@@ -115,9 +109,9 @@ would restore that exposure. Stop serving untrusted packages before such a rollb
 ## Testing strategy
 
 Run `make lint`, `make test-coverage` with its existing 90% gate, `make test-js` and
-`make check-untranslated`. The controller, renderer, store, event and browser tests exercise
-the integration. Check creation, rejected replacement, expiry, fresh validators, revocation
-and anonymous export in Omeka. Repeat playback in a separate tab and run the corpus across
+`make check-untranslated`. The controller, renderer, event and browser tests exercise the
+integration. Check unsaved edits without an upload, save, fresh validators and anonymous
+export in Omeka. Repeat playback in a separate tab and run the corpus across
 Chromium, Firefox and WebKit.
 
 ## Performance

@@ -61,14 +61,6 @@ $configScript = <<<SCRIPT
             if (cfg.saveEndpoint) {
                 var m = cfg.saveEndpoint.match(/\/api\/exelearning\/.+/);
                 if (m) cfg.saveEndpoint = base + m[0];
-                // The anonymous export bootstrap has neither save access nor a preview token.
-                if (cfg.previewToken) {
-                    cfg.previewSnapshot = {
-                        managementUrl: base + '/api/exelearning/preview-session/' + cfg.mediaId,
-                        servingBaseUrl: base + '/exelearning/preview/',
-                        managementHeaders: { 'X-CSRF-Token': cfg.previewToken }
-                    };
-                }
             }
         })();
 
@@ -136,7 +128,6 @@ $configScript = <<<SCRIPT
             basePath: {$editorBaseUrlJs},
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
-            previewSnapshot: window.__OMEKA_EXE_CONFIG__.previewSnapshot,
             hideUI: {
                 fileMenu: true,
                 saveButton: true,

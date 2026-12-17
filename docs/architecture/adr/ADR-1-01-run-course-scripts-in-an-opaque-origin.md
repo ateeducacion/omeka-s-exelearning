@@ -41,7 +41,9 @@ unable to play and some iDevices unable to initialize storage.
 
 Disabling scripts breaks interactive content. A dedicated content domain adds deployment and
 routing requirements. [The earlier implementation](https://github.com/exelearning/omeka-s-exelearning/pull/21)
-solved playback with a local relay that would need independent maintenance.
+solved playback with a local relay that would need independent maintenance. An early draft of
+this PR also accepted preview ZIPs. The paired static editor previews unsaved changes in the
+browser without that upload. The earlier bundled editor did not use the upload either.
 
 ## Evidence
 
@@ -59,8 +61,9 @@ Keep provider frames out of the course with `frame-src 'self'`. The shared playe
 requests and builds the provider URL on the host. The course cannot select
 an arbitrary URL for the host to frame.
 
-Keep archive policy, media permission checks and session ownership in Omeka. Delegate archive
-validation and streaming to the pinned PHP runtime. Maintain the editor's separate trust boundary.
+Keep ZIP validation, media permissions, CSRF and session ownership in Omeka. Delegate range
+planning and streaming to the namespaced PHP library. Keep preview local to the static editor.
+Offer only the normal save path to authorized editors.
 
 ## Consequences
 
@@ -72,7 +75,8 @@ modules to load across the origin boundary. A direct HTML URL lacks a trusted pl
 
 A raw file URL that skips the controller would also skip the response sandbox. Protect
 the extraction directories at the server. An opaque origin still permits some network traffic.
-Preview links grant read access until expiry or revocation and must be kept private.
+The published hash is a locator. Anyone with the URL can read those assets. Check that the
+package is suitable for publication before upload.
 
 ## Validation
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ExeLearningTest\Controller;
 
 use ExeLearning\Controller\ContentController;
-use ExeLearning\Service\PreviewSnapshotStore;
 use Laminas\Http\PhpEnvironment\Response;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -19,22 +18,20 @@ class ContentControllerTest extends TestCase
 {
     private ContentController $controller;
     private string $testBasePath;
-    private PreviewSnapshotStore $store;
     private string $body;
 
     protected function setUp(): void
     {
         $this->testBasePath = sys_get_temp_dir() . '/exelearning-test-' . uniqid();
         mkdir($this->testBasePath, 0755, true);
-        $this->store = new PreviewSnapshotStore($this->testBasePath . '/drafts');
-        $this->controller = new ContentController($this->testBasePath, $this->store);
+        $this->controller = new ContentController($this->testBasePath);
     }
 
-    private function serve(bool $draft = false): Response
+    private function serve(): Response
     {
         ob_start();
         try {
-            $response = $draft ? $this->controller->previewAction() : $this->controller->serveAction();
+            $response = $this->controller->serveAction();
             $this->body = ob_get_contents() . $response->getContent();
             if (ob_get_length() > 0) {
                 $this->assertTrue($response->headersSent);
@@ -832,45 +829,62 @@ class ContentControllerTest extends TestCase
         $this->assertSame('application/javascript', $response->getHeaders()->get('Content-Type')->getFieldValue());
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'a%20b.mjs']);
         $this->assertSame(404, $this->serve()->getStatusCode());
+
+        if (DIRECTORY_SEPARATOR === '/') {
+            file_put_contents("$dir/what?.txt", 'legacy');
+            $this->controller->setRouteParams(['hash' => $hash, 'file' => rawurldecode('what%3F.txt')]);
+            $this->assertSame(200, $this->serve()->getStatusCode());
+            $this->assertSame('legacy', $this->body);
+            $this->controller->setRouteParams(['hash' => $hash, 'file' => 'what%3F.txt']);
+            $this->assertSame(404, $this->serve()->getStatusCode());
+        }
     }
 
-    public function testPreviewReadsTheCurrentRevisionOnly(): void
+    public function testWindowsSegmentsRejectDeviceNamesAndAliases(): void
     {
-        $archive = "$this->testBasePath/draft.zip";
-        $zip = new \ZipArchive();
-        $zip->open($archive, \ZipArchive::CREATE);
-        $zip->addFromString('index.html', '<head><script src="libs/exe-external-media-child.min.js"></script>');
-        $zip->addFromString('track.ogg', 'prior');
-        $zip->close();
-        $id = $this->store->replace(7, 9, $archive, null)['previewId'];
-        $request = $this->controller->getRequest();
-        $request->getUri()->setPath("/scope/exelearning/preview/$id");
-        $this->controller->setRouteParams(['previewId' => $id]);
-        $this->assertSame("$id/index.html", $this->serve(true)->getHeaders()->get('Location')->getFieldValue());
-        $request->getUri()->setPath("/scope/exelearning/preview/$id/index.html");
-        $response = $this->serve(true);
-        $this->assertSame(1, substr_count($this->body, 'exe-external-media-child.min.js'));
-        $this->assertStringContainsString('sandbox allow-scripts', $response->getHeaders()->get('Content-Security-Policy')->getFieldValue());
-        $this->controller->setRouteParams(['previewId' => $id, 'file' => 'track.ogg']);
-        $headers = $this->serve(true)->getHeaders();
-        $this->assertSame('prior', $this->body);
-        $this->assertSame('private, no-cache', $headers->get('Cache-Control')->getFieldValue());
-        $request->setServer(['HTTP_IF_NONE_MATCH' => $headers->get('ETag')->getFieldValue()]);
-        $zip->open($archive);
-        $zip->addFromString('track.ogg', 'after');
-        $zip->close();
-        $this->assertSame($id, $this->store->replace(7, 9, $archive, $id)['previewId']);
-        $this->assertSame(200, $this->serve(true)->getStatusCode());
-        $this->assertSame('after', $this->body);
-        if (DIRECTORY_SEPARATOR === '/') {
-            file_put_contents($this->store->contentDir($id) . '/what?.txt', 'legacy');
-            $this->controller->setRouteParams(['previewId' => $id, 'file' => rawurldecode('what%3F.txt')]);
-            $this->assertSame(200, $this->serve(true)->getStatusCode());
-            $this->assertSame('legacy', $this->body);
-            $this->controller->setRouteParams(['previewId' => $id, 'file' => 'what%3F.txt']);
-            $this->assertSame(404, $this->serve(true)->getStatusCode());
+        foreach (['NUL', 'con.txt', 'AUX', 'prn', 'LPT².mp3', 'com9', 'a.', 'a ', 'a:b', 'a?', 'a*'] as $name) {
+            $this->assertFalse($this->callProtectedMethod($this->controller, 'isWindowsFilename', [$name]), $name);
         }
-        $this->assertNull($this->store->deleteOwned($id, 7, 9));
-        $this->assertSame(404, $this->serve(true)->getStatusCode());
+        foreach (['prueba 1.txt', 'com10', 'concierto.ogg', 'áéíóú+1.mjs'] as $name) {
+            $this->assertTrue($this->callProtectedMethod($this->controller, 'isWindowsFilename', [$name]), $name);
+        }
+    }
+
+    public function testPackageRootRedirectsAndAnExistingBridgeIsPreserved(): void
+    {
+        $hash = str_repeat('d', 40);
+        mkdir("$this->testBasePath/$hash");
+        $html = '<head><script src="libs/exe-external-media-child.min.js"></script></head>';
+        file_put_contents("$this->testBasePath/$hash/index.html", $html);
+        $uri = $this->controller->getRequest()->getUri();
+        $uri->setPath("/scope/exelearning/content/$hash");
+        $this->controller->setRouteParams(['hash' => $hash]);
+        $redirect = $this->serve();
+        $this->assertSame(302, $redirect->getStatusCode());
+        $this->assertSame("$hash/index.html", $redirect->getHeaders()->get('Location')->getFieldValue());
+        $uri->setPath("/scope/exelearning/content/$hash/index.html");
+        $response = $this->serve();
+        $this->assertSame($html, $this->body);
+        $csp = $response->getHeaders()->get('Content-Security-Policy')->getFieldValue();
+        $this->assertStringContainsString('sandbox allow-scripts', $csp);
+    }
+
+    public function testMediaValidatorsAreScopedToThePublishedHash(): void
+    {
+        $old = sha1('prior');
+        $new = sha1('after');
+        foreach ([$old => 'prior', $new => 'after'] as $hash => $content) {
+            mkdir("$this->testBasePath/$hash");
+            file_put_contents("$this->testBasePath/$hash/track.ogg", $content);
+        }
+        $this->controller->setRouteParams(['hash' => $old, 'file' => 'track.ogg']);
+        $tag = $this->serve()->getHeaders()->get('ETag')->getFieldValue();
+        $this->assertSame('prior', $this->body);
+        $this->controller->getRequest()->setServer(['HTTP_IF_NONE_MATCH' => $tag]);
+        $this->controller->setRouteParams(['hash' => $new, 'file' => 'track.ogg']);
+        $response = $this->serve();
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertNotSame($tag, $response->getHeaders()->get('ETag')->getFieldValue());
+        $this->assertSame('after', $this->body);
     }
 }

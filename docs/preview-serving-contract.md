@@ -20,22 +20,17 @@ in a panel or a separate tab. The course stays in the browser during preview. Th
 `.editor-version` still names the previous release. Test editor preview with a matching development
 build until an upstream release includes the change. The published viewer ships its own player.
 
-## Optional HTTP preview
+## Local preview and upgrades
 
-An editor using the snapshot protocol receives the management URL, serving URL and a session-bound
-CSRF header. The public export bootstrap receives none of these. Only users with permission to edit
-the media can upload a ZIP in the `snapshot` field to `POST /api/exelearning/preview-session/{mediaId}`.
-The server returns a random `previewId`. Send that ID with the next upload to replace the snapshot,
-or use `DELETE /api/exelearning/preview-session/{mediaId}/{previewId}` to revoke it. Both operations
-require the original user and media. A failed ZIP validation leaves the previous revision intact.
+The static editor builds the preview from the current project, including unsaved edits. It owns
+the preview frame, detached tab and cleanup. Omeka receives the project on save. It has no
+temporary archive endpoint, preview credential or draft cache. Published media keep their hashes.
+Existing files with a literal question mark on Unix are still readable with `what%3F.txt`.
 
-Treat `/exelearning/preview/{previewId}/` as a secret. Anyone with the URL can read the draft until
-revocation or 30 minutes of inactivity. An expired ID returns 404. Subsequent uploads collect the
-expired files. Use private temporary storage outside the web root and keep draft URLs out of shared
-caches and analytics. Allow room for the previous revision, upload and extracted files. PHP and
-proxy upload limits apply in addition to the 10,000 entries and 1 GiB extracted size limits.
-Implicit parent directories count toward the entry limit. New previews reject nonportable names
-such as `what?.txt`. Existing files on Unix are still readable with `what%3F.txt`.
+Replace the complete module tree on upgrade to avoid stale controllers and mismatched scripts.
+Testers of early builds of this PR can retire the old preview directory once those builds are
+offline. It was `sys_get_temp_dir() . '/omeka-exelearning-' . hash('sha256', OMEKA_PATH)`.
+Confirm the site path and ownership first. Keep the published `files/exelearning/` directory.
 
 ## Deployment checks
 
@@ -48,6 +43,9 @@ such as `what?.txt`. Existing files on Unix are still readable with `what%3F.txt
 - With [Signal Studio](https://github.com/ateeducacion/elpx-test-corpus/blob/952df876b53313c8db23c2fe8a13e7734aded752/corpus/valid/preview-isolation.elpx),
   check both script indicators, the theme, local video seeking, the form, fullscreen and the detached
   tab. On Streaming, scroll and resize during playback. A play failure should reveal the link.
+- Edit a text iDevice without saving. Check the change in the preview panel and detached tab,
+  reopen after another edit, and inspect network traffic. Neither preview should send a ZIP or
+  change the published item. Save explicitly and check the new content in both published views.
 - A video GET with `Range: bytes=0-63` should return 206 and 64 bytes. A start past the end should
   return 416 with the full size. The controller releases the session lock and removable PHP output
   buffers before streaming. Keep non-removable output filters and compression off these routes.
@@ -56,12 +54,16 @@ such as `what?.txt`. Existing files on Unix are still readable with `what%3F.txt
 ## Reproducing the shared files
 
 Set `MODULE` to an absolute path to this module. From
-[Content Delivery 20816de47](https://github.com/ateeducacion/exelearning-content-delivery/tree/20816de47e93c0829cede02117f828d9fafc45d7)
+[Content Delivery fe26b9c87](https://github.com/ateeducacion/exelearning-content-delivery/tree/fe26b9c877174f7b351dd2832fe88b8a2aec1687)
 run
 
 ```sh
-php tools/embed.php ExeLearningOmeka "$MODULE/lib/content-delivery"
+php tools/embed.php ExeLearningOmeka "$MODULE/lib/content-delivery" --check
 ```
+
+The check compares `AssetResponse.php` and its license and rejects the obsolete `PreviewArchive.php`. Omit
+`--check` to regenerate the namespaced copy, then check it again. Omeka owns ZIP validation,
+file lookup, permissions, session handling and response headers.
 
 From [eXeLearning f2cc20560](https://github.com/ateeducacion/exelearning/tree/f2cc2056055f855c91c9db584ccf16d7aa9b037a)
 run

@@ -4,15 +4,12 @@ declare(strict_types=1);
 namespace ExeLearning\Controller;
 
 use ExeLearning\Service\ElpFileService;
-use ExeLearning\Service\PreviewSnapshotStore;
 use ExeLearningOmeka\ContentDelivery\AssetResponse;
-use ExeLearningOmeka\ContentDelivery\PreviewArchive;
 use Laminas\View\Model\ViewModel;
 use Laminas\Mvc\Controller\AbstractActionController;
 use Laminas\Http\PhpEnvironment\Response as HttpResponse;
 
 require_once dirname(__DIR__, 2) . '/lib/content-delivery/AssetResponse.php';
-require_once dirname(__DIR__, 2) . '/lib/content-delivery/PreviewArchive.php';
 
 /** Serve package files without granting author code the Omeka origin. */
 class ContentController extends AbstractActionController
@@ -76,7 +73,7 @@ class ContentController extends AbstractActionController
         'txt' => 'text/plain',
     ];
 
-    public function __construct(string $basePath, private PreviewSnapshotStore $previews)
+    public function __construct(string $basePath)
     {
         $this->basePath = $basePath;
     }
@@ -103,24 +100,13 @@ class ContentController extends AbstractActionController
         if (!preg_match('/\A[a-f0-9]{40}\z/i', $hash) || is_link("$this->basePath/$hash")) {
             return $this->notFound('Invalid content identifier');
         }
-        return $this->serve("$this->basePath/$hash", $hash, false);
-    }
-
-    public function previewAction(): HttpResponse
-    {
-        $id = (string) $this->params('previewId');
-        $root = $this->previews->contentDir($id);
-        return $root ? $this->serve($root, $id, true) : $this->notFound();
-    }
-
-    private function serve(string $root, string $id, bool $draft): HttpResponse
-    {
+        $root = "$this->basePath/$hash";
         $request = $this->getRequest();
         if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
             return $this->notFound()->setStatusCode(405);
         }
         $file = $this->sanitizePath((string) $this->params('file'));
-        if ($file === null || ($draft && !PreviewArchive::safePath($file, DIRECTORY_SEPARATOR === '/'))) {
+        if ($file === null) {
             return $this->notFound('Invalid file path');
         }
         $path = $this->resolveFile($root, $file);
@@ -131,20 +117,22 @@ class ContentController extends AbstractActionController
         $response = new HttpResponse();
         $headers = $response->getHeaders();
         $uri = $request->getUri();
-        if (str_ends_with((string) $uri->getPath(), "/$id")) {
-            $headers->addHeaderLine('Location', "$id/index.html");
+        if (str_ends_with((string) $uri->getPath(), "/$hash")) {
+            $headers->addHeaderLine('Location', "$hash/index.html");
             $headers->addHeaderLine('Cache-Control', 'no-store');
             return $response->setStatusCode(302);
         }
 
         $mime = $this->mimeTypes[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
         $headers->addHeaderLine('Content-Type', $mime);
-        $this->addSecurityHeaders($headers, $mime, $id);
+        $this->addSecurityHeaders($headers, $mime, $hash);
         $html = $mime === 'text/html';
-        $cache = $draft ? 'private, no-cache' : 'public, max-age=3600';
-        $headers->addHeaderLine('Cache-Control', $html || $this->isActiveDocumentType($mime) ? 'no-store' : $cache);
+        $headers->addHeaderLine(
+            'Cache-Control',
+            $html || $this->isActiveDocumentType($mime) ? 'no-store' : 'public, max-age=3600'
+        );
 
-        return $this->sendFile($response, $path, $file, basename($root), $html);
+        return $this->sendFile($response, $path, $file, $hash, $html);
     }
 
     private function resolveFile(string $root, string $file): ?string
@@ -163,7 +151,7 @@ class ContentController extends AbstractActionController
         HttpResponse $response,
         string $path,
         string $file,
-        string $revision,
+        string $hash,
         bool $html
     ): HttpResponse {
         $request = $this->getRequest();
@@ -184,10 +172,9 @@ class ContentController extends AbstractActionController
             $plan = ['offset' => strlen($intro), 'length' => $size - strlen($intro)];
             $headers->addHeaderLine('Content-Length', (string) (strlen($prefix) + $plan['length']));
         } else {
-            // Both the published hash and each draft revision are immutable.
             $plan = AssetResponse::plan(
                 $size,
-                hash('sha256', $revision . '/' . $file),
+                hash('sha256', $hash . '/' . $file),
                 $request->getServer('HTTP_RANGE'),
                 $request->getServer('HTTP_IF_NONE_MATCH'),
                 $request->getServer('HTTP_IF_RANGE'),
@@ -299,7 +286,7 @@ class ContentController extends AbstractActionController
         $uri = $this->getRequest()->getUri();
         $port = $uri->getPort();
         $origin = $uri->getScheme() . '://' . $uri->getHost() . ($port ? ':' . $port : '');
-        $pattern = '#\A((?:/[\w.~-]+)*/exelearning/(?:content|preview)/' . preg_quote($id, '#') . '/)#';
+        $pattern = '#\A((?:/[\w.~-]+)*/exelearning/content/' . preg_quote($id, '#') . '/)#';
         if ($id === '' || !preg_match('#\Ahttps?://[a-z0-9.-]+(?::\d+)?\z#i', $origin)
             || !preg_match($pattern, (string) $uri->getPath(), $matches)
         ) {
@@ -341,8 +328,7 @@ class ContentController extends AbstractActionController
             if ($part === '' || $part === '.') {
                 continue;
             }
-            if ($part === '..' || (DIRECTORY_SEPARATOR === '\\' && !PreviewArchive::safePath($part))) {
-                // Reject any attempt to go up directories
+            if ($part === '..' || (DIRECTORY_SEPARATOR === '\\' && !self::isWindowsFilename($part))) {
                 return null;
             }
             $safeParts[] = $part;
@@ -353,6 +339,14 @@ class ContentController extends AbstractActionController
         }
 
         return implode('/', $safeParts);
+    }
+
+    // On Windows a segment can alias a device, another filename or an NTFS stream.
+    private static function isWindowsFilename(string $part): bool
+    {
+        return preg_match('/\A[^\x00-\x1f\x7f:\\\\<>"|*?\/]+\z/u', $part) === 1
+            && rtrim($part, '. ') === $part
+            && preg_match('/\A(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³])(?:\.|\z)/iu', $part) === 0;
     }
 
     /**

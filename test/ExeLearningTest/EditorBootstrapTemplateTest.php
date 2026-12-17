@@ -7,8 +7,8 @@ namespace ExeLearningTest;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The editor serves its new-tab (fullscreen) preview only through its preview
- * Service Worker. The bootstrap used to replace navigator.serviceWorker.register
+ * Older editors used a service worker for previews in a new tab.
+ * The bootstrap used to replace navigator.serviceWorker.register
  * with a stub that resolved a fake registration, which left that button dead
  * (exelearning/exelearning issue 2773). The bootstrap now lets preview-sw.js
  * through to the real registration and rejects every other worker, and any

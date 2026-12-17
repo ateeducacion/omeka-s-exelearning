@@ -24,7 +24,7 @@ and `asset/js/exelearning-editor.js` for the boundary you change.
   the current media-update ACL check must not be weakened. Verify resource-specific access for new endpoints.
 - Save failures must keep recoverable original content and leave the editor's unsaved state truthful.
   Test replacement/cleanup paths, not only successful first upload.
-- For HTTP previews, update the shared runtime using [the serving contract](../../../docs/preview-serving-contract.md).
+- Preview unsaved edits locally. Update the published viewer using [the serving contract](../../../docs/preview-serving-contract.md).
   Keep the sandbox tokens aligned across HTML responses and both iframe renderers. Only the trusted
   host should load a provider frame. Check that media playback stays aligned after scroll and resize.
 

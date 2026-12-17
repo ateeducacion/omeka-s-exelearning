@@ -101,12 +101,11 @@ stays cheap on every other media in the installation.
 
 ## The module's own endpoints
 
-`/api/exelearning/*` uses Laminas routes in `ApiController` and `PreviewSessionController`.
+`/api/exelearning/*` uses Laminas routes in `ApiController`.
 Check the method, identity, CSRF token and resource permissions on each write.
 
 Read CSRF from the POST field or the `X-CSRF-Token` header. Reject missing tokens and never
-put them in query strings. Preview management uses a dedicated session namespace and requires
-`EditPermission::userCanEdit()` on the media as well as a matching snapshot owner and media ID.
+put them in query strings. Check `EditPermission::userCanEdit()` on the target media.
 
 ## Verification
 

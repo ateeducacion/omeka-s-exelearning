@@ -122,7 +122,6 @@ class EditorController extends AbstractActionController
             'saveEndpoint' => $serverUrl . $basePath . '/api/exelearning/save/' . $mediaId,
             'editorBaseUrl' => $serverUrl . $basePath . '/modules/ExeLearning/dist/static',
             'csrfToken' => $csrfToken,
-            'previewToken' => PreviewCsrf::validator()->getHash(),
             'locale' => substr($this->settings()->get('locale', 'en_US'), 0, 2),
             'userName' => $user->getName(),
             'userId' => $user->getId(),
