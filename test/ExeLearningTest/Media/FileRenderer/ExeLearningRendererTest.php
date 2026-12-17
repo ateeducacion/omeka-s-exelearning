@@ -55,66 +55,19 @@ class ExeLearningRendererTest extends TestCase
         );
     }
 
-    /**
-     * Run $test with a valid editor bundle on disk.
-     *
-     * The bundle is a release artifact under the gitignored dist/static/, so it
-     * is present on a developer checkout that ran `make build-editor` and absent
-     * in CI. Branches gated on it would otherwise be covered in one environment
-     * and not the other. Only files this helper created are removed again, so a
-     * real build is never touched.
-     */
-    private function withEditorBundle(callable $test): void
+    // Never create a compatibility marker or replace a real editor on disk.
+    private function rendererWithEditor(string $path, bool $available = true): ExeLearningRenderer
     {
-        if (\ExeLearning\Service\EditorBundle::isAvailable()) {
-            $test();
-            return;
-        }
+        $renderer = new class ($this->previewingService(), $this->requestOn($path)) extends ExeLearningRenderer {
+            public bool $available;
 
-        $base = \ExeLearning\Service\EditorBundle::getPath();
-        $created = [];
-        foreach ([$base, $base . '/app'] as $dir) {
-            if (!is_dir($dir)) {
-                mkdir($dir, 0777, true);
-                $created[] = $dir;
+            protected function isEditorAvailable(): bool
+            {
+                return $this->available;
             }
-        }
-        $index = $base . '/index.html';
-        $createdIndex = !file_exists($index);
-        if ($createdIndex) {
-            file_put_contents($index, '<!doctype html><title>editor</title>');
-        }
-
-        try {
-            $test();
-        } finally {
-            if ($createdIndex) {
-                @unlink($index);
-            }
-            foreach (array_reverse($created) as $dir) {
-                @rmdir($dir);
-            }
-        }
-    }
-
-    /**
-     * Run $test with no editor bundle on disk, restoring a real build after.
-     */
-    private function withoutEditorBundle(callable $test): void
-    {
-        $index = \ExeLearning\Service\EditorBundle::getPath() . '/index.html';
-        $saved = is_readable($index) ? file_get_contents($index) : null;
-        if ($saved !== null) {
-            unlink($index);
-        }
-
-        try {
-            $test();
-        } finally {
-            if ($saved !== null) {
-                file_put_contents($index, $saved);
-            }
-        }
+        };
+        $renderer->available = $available;
+        return $renderer;
     }
 
     /**
@@ -569,75 +522,60 @@ class ExeLearningRendererTest extends TestCase
         // A logged-in user who may edit the media sees the button on the public
         // site too, with the editor script and its labels, since no admin
         // template injects the modal there.
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/s/default/item/42')
-            );
+        $renderer = $this->rendererWithEditor('/s/default/item/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = (object) ['name' => 'admin'];
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = (object) ['name' => 'admin'];
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringContainsString('exelearning-edit-btn', $result);
-            $this->assertStringContainsString('ExeLearningEditor.open(42', $result);
-            $this->assertStringContainsString('window.exelearningEditorI18n=', $result);
-            $this->assertStringContainsString('Edit eXeLearning File', $result);
-            $this->assertContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
-            $this->assertContains('/modules/ExeLearning/css/exelearning-editor.css', $view->headLink()->stylesheets);
-        });
+        $this->assertStringContainsString('exelearning-edit-btn', $result);
+        $this->assertStringContainsString('ExeLearningEditor.open(42', $result);
+        $this->assertStringContainsString('window.exelearningEditorI18n=', $result);
+        $this->assertStringContainsString('Edit eXeLearning File', $result);
+        $this->assertContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
+        $this->assertContains('/modules/ExeLearning/css/exelearning-editor.css', $view->headLink()->stylesheets);
     }
 
     public function testRenderOffersTheEditButtonToAnEditorOfTheItemsSite(): void
     {
         // Core ACL refuses the update (not the owner), but the user edits a
         // site the item is published on.
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/s/default/item/42')
-            );
+        $renderer = $this->rendererWithEditor('/s/default/item/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = new class {
-                public function getId(): int
-                {
-                    return 7;
-                }
-            };
-            $media = new MediaRepresentation(
-                'http://example.com/course.elpx',
-                'Course',
-                'course.elpx',
-                42,
-                ['exelearning_extracted_hash' => self::PREVIEW_HASH, 'exelearning_has_preview' => '1'],
-                new \ExeLearningTest\Doubles\FakeItem([], [new \ExeLearningTest\Doubles\FakeSite(1, [7 => 'editor'])])
-            );
-            $media->userIsAllowed = false;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = new class {
+            public function getId(): int
+            {
+                return 7;
+            }
+        };
+        $media = new MediaRepresentation(
+            'http://example.com/course.elpx',
+            'Course',
+            'course.elpx',
+            42,
+            ['exelearning_extracted_hash' => self::PREVIEW_HASH, 'exelearning_has_preview' => '1'],
+            new \ExeLearningTest\Doubles\FakeItem([], [new \ExeLearningTest\Doubles\FakeSite(1, [7 => 'editor'])])
+        );
+        $media->userIsAllowed = false;
 
-            $result = $renderer->render($view, $media);
+        $result = $renderer->render($view, $media);
 
-            $this->assertStringContainsString('exelearning-edit-btn', $result);
-        });
+        $this->assertStringContainsString('exelearning-edit-btn', $result);
     }
 
     public function testRenderLoadsNoEditorAssetsWithoutTheEditButton(): void
     {
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/s/default/item/42')
-            );
+        $renderer = $this->rendererWithEditor('/s/default/item/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = null;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = null;
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringNotContainsString('exelearningEditorI18n', $result);
-            $this->assertNotContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
-        });
+        $this->assertStringNotContainsString('exelearningEditorI18n', $result);
+        $this->assertNotContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
     }
 
     /**
@@ -687,54 +625,39 @@ class ExeLearningRendererTest extends TestCase
 
     public function testRenderOmitsTheEditButtonOnAPublicRequestWhenTheAdministratorTurnedItOff(): void
     {
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/s/default/item/42')
-            );
-            $view = $this->viewWithSettings(['exelearning_public_edit' => '0']);
+        $renderer = $this->rendererWithEditor('/s/default/item/42');
+        $view = $this->viewWithSettings(['exelearning_public_edit' => '0']);
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringNotContainsString('exelearning-edit-btn', $result);
-            $this->assertNotContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
-        });
+        $this->assertStringNotContainsString('exelearning-edit-btn', $result);
+        $this->assertNotContains('/modules/ExeLearning/js/exelearning-editor.js', $view->headScript()->files);
     }
 
     public function testRenderKeepsTheEditButtonInAdminWhenPublicEditingIsOff(): void
     {
         // The setting governs public pages only.
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
-            $view = $this->viewWithSettings(['exelearning_public_edit' => '0']);
+        $renderer = $this->rendererWithEditor('/admin/media/42');
+        $view = $this->viewWithSettings(['exelearning_public_edit' => '0']);
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringContainsString('exelearning-edit-btn', $result);
-        });
+        $this->assertStringContainsString('exelearning-edit-btn', $result);
     }
 
     public function testRenderOffersTheEditButtonOnAPublicRequestWhenTheAdministratorAllowsIt(): void
     {
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/s/default/item/42')
-            );
-            $view = $this->viewWithSettings(['exelearning_public_edit' => '1']);
+        $renderer = $this->rendererWithEditor('/s/default/item/42');
+        $view = $this->viewWithSettings(['exelearning_public_edit' => '1']);
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringContainsString('exelearning-edit-btn', $result);
-            // Last action in the toolbar: the top-right corner of the viewer.
-            $this->assertGreaterThan(
-                strpos($result, 'exelearning-fullscreen-btn'),
-                strpos($result, 'exelearning-edit-btn')
-            );
-        });
+        $this->assertStringContainsString('exelearning-edit-btn', $result);
+        // Last action in the toolbar: the top-right corner of the viewer.
+        $this->assertGreaterThan(
+            strpos($result, 'exelearning-fullscreen-btn'),
+            strpos($result, 'exelearning-edit-btn')
+        );
     }
 
     public function testRenderLoadsOmekasIconFontForTheToolbarIcons(): void
@@ -750,41 +673,31 @@ class ExeLearningRendererTest extends TestCase
 
     public function testRenderOmitsTheEditButtonForAUserWhoMayNotUpdate(): void
     {
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
+        $renderer = $this->rendererWithEditor('/admin/media/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = (object) ['name' => 'viewer'];
-            // Class-level update is allowed, but not for this media.
-            $view->userIsAllowed = true;
-            $media = $this->elpxMedia();
-            $media->userIsAllowed = false;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = (object) ['name' => 'viewer'];
+        // Class-level update is allowed, but not for this media.
+        $view->userIsAllowed = true;
+        $media = $this->elpxMedia();
+        $media->userIsAllowed = false;
 
-            $result = $renderer->render($view, $media);
+        $result = $renderer->render($view, $media);
 
-            $this->assertStringNotContainsString('exelearning-edit-btn', $result);
-        });
+        $this->assertStringNotContainsString('exelearning-edit-btn', $result);
     }
 
     public function testRenderOmitsTheEditButtonForAnAnonymousVisitor(): void
     {
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
+        $renderer = $this->rendererWithEditor('/admin/media/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = null;
-            $view->userIsAllowed = true;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = null;
+        $view->userIsAllowed = true;
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringNotContainsString('exelearning-edit-btn', $result);
-        });
+        $this->assertStringNotContainsString('exelearning-edit-btn', $result);
     }
 
     public function testRenderOffersTheEditButtonToAnAdminWhoMayUpdate(): void
@@ -794,22 +707,17 @@ class ExeLearningRendererTest extends TestCase
         // calls $media->render() itself, so keeping both showed the viewer
         // twice; the edit button lives here now, and the modal is built by
         // the editor script the renderer enqueues.
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
+        $renderer = $this->rendererWithEditor('/admin/media/42');
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = (object) ['name' => 'admin'];
-            $view->userIsAllowed = true;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = (object) ['name' => 'admin'];
+        $view->userIsAllowed = true;
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringContainsString('exelearning-edit-btn', $result);
-            $this->assertStringContainsString('ExeLearningEditor.open(42', $result);
-            $this->assertStringContainsString('Edit in eXeLearning', $result);
-        });
+        $this->assertStringContainsString('exelearning-edit-btn', $result);
+        $this->assertStringContainsString('ExeLearningEditor.open(42', $result);
+        $this->assertStringContainsString('Edit in eXeLearning', $result);
     }
 
     public function testRenderOmitsTheEditButtonWhenTheEditorUrlCannotBeBuilt(): void
@@ -817,44 +725,34 @@ class ExeLearningRendererTest extends TestCase
         // The admin editor route is only registered under the admin router, so
         // url() can throw on a request that reached the renderer some other way.
         // A missing edit button is the right outcome, not a 500.
-        $this->withEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
+        $renderer = $this->rendererWithEditor('/admin/media/42');
 
-            $view = new class extends \Laminas\View\Renderer\PhpRenderer {
-                public function url(string $route, array $params = [], array $options = []): string
-                {
-                    throw new \RuntimeException('route not found: ' . $route);
-                }
-            };
-            $view->identity = (object) ['name' => 'admin'];
-            $view->userIsAllowed = true;
+        $view = new class extends \Laminas\View\Renderer\PhpRenderer {
+            public function url(string $route, array $params = [], array $options = []): string
+            {
+                throw new \RuntimeException('route not found: ' . $route);
+            }
+        };
+        $view->identity = (object) ['name' => 'admin'];
+        $view->userIsAllowed = true;
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringNotContainsString('exelearning-edit-btn', $result);
-            $this->assertStringContainsString('exelearning-viewer', $result);
-        });
+        $this->assertStringNotContainsString('exelearning-edit-btn', $result);
+        $this->assertStringContainsString('exelearning-viewer', $result);
     }
 
     public function testRenderOmitsTheEditButtonWithoutTheBundledEditor(): void
     {
-        $this->withoutEditorBundle(function (): void {
-            $renderer = new ExeLearningRenderer(
-                $this->previewingService(),
-                $this->requestOn('/admin/media/42')
-            );
+        $renderer = $this->rendererWithEditor('/admin/media/42', false);
 
-            $view = new \Laminas\View\Renderer\PhpRenderer();
-            $view->identity = (object) ['name' => 'admin'];
-            $view->userIsAllowed = true;
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->identity = (object) ['name' => 'admin'];
+        $view->userIsAllowed = true;
 
-            $result = $renderer->render($view, $this->elpxMedia());
+        $result = $renderer->render($view, $this->elpxMedia());
 
-            $this->assertStringNotContainsString('exelearning-edit-btn', $result);
-        });
+        $this->assertStringNotContainsString('exelearning-edit-btn', $result);
     }
 
     public function testRenderIncludesSecuritySandbox(): void

@@ -13,7 +13,8 @@ Omeka S module for eXeLearning content management. Upload, view and edit eXeLear
   <img src="https://raw.githubusercontent.com/ateeducacion/omeka-s-playground/main/assets/playground-preview-button.svg" alt="Try eXeLearning on Omeka S Playground" width="224">
 </a>
 
-> ℹ️ The eXeLearning editor is fetched from the shared release and unpacked into the module when the playground boots, so the first load may take a few extra seconds. ELPX upload, viewer and preview work normally.
+> The Playground loads the upstream main branch and its pinned editor. To test this branch,
+> use a [matching editor build](docs/preview-serving-contract.md#editor-compatibility).
 
 ## Features
 
@@ -71,7 +72,14 @@ By default, `make build-editor` fetches `https://github.com/exelearning/exelearn
 EXELEARNING_EDITOR_REF=vX.Y.Z EXELEARNING_EDITOR_REF_TYPE=tag make build-editor
 ```
 
-> **Important:** For production use, always install an official release from [Releases](https://github.com/exelearning/omeka-s-exelearning/releases): release packages include the embedded editor pre-built under `dist/static/`, and that bundle is the only editor the module ever uses. The module never downloads editor code at runtime, and administrators cannot update the editor independently of the module — updating the editor means updating the module (a new module release is published automatically for every editor release). Source checkouts do not contain `dist/static/`; build it with `make build-editor` as shown above. See [ADR-28-01](docs/architecture/adr/ADR-28-01-bundle-editor-exclusively-in-release-packages.md).
+Use an [official release](https://github.com/exelearning/omeka-s-exelearning/releases) in production.
+The module loads the editor from `dist/static/` in the release package. Upgrades replace the
+complete module, including the editor. See [ADR-28-01](docs/architecture/adr/ADR-28-01-bundle-editor-exclusively-in-release-packages.md).
+
+This branch requires an editor with isolated preview. The current `v4.0.6` pin predates it.
+Use the [paired build instructions](docs/preview-serving-contract.md#editor-compatibility) and run
+`make check-editor` before testing. With an absent or older editor, published viewing and original
+ELPX downloads remain available. Editing and exports that require the editor are disabled.
 
 ## Usage
 
@@ -95,7 +103,7 @@ External images, scripts on the allowlist and media may still contact third part
 2. Click **Edit in eXeLearning**
 3. Make your changes and click **Save to Omeka**
 
-The button is shown to logged-in users who may update the media in Omeka (its owner, or a
+With a compatible editor, the button is shown to logged-in users who may update the media in Omeka (its owner, or a
 global role that may update any resource) and to the owner, admins and editors of a site the
 item is published on. Site viewers cannot edit. It sits at the top right of the viewer, next to
 the download and fullscreen buttons. Administrators can hide it on public pages with
@@ -111,6 +119,7 @@ make lint        # Check code style + validate the architecture records
 make fix         # Auto-fix code style
 make test        # Run the unit tests
 make test-coverage  # Tests + coverage gate (what CI runs)
+make check-editor   # Verify both player copies and the isolated preview entry point
 make package VERSION=1.2.3  # Build a .zip release
 ```
 

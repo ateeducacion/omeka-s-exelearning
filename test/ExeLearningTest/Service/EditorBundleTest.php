@@ -44,17 +44,18 @@ final class EditorBundleTest extends TestCase
     public function testValidBundleIsAvailable(): void
     {
         $this->makeBundle(['app']);
+        file_put_contents(EditorBundleFixture::getPath() . '/app/preview.html', '<!doctype html>');
 
         $this->assertTrue(EditorBundleFixture::isAvailable());
     }
 
-    public function testEachAssetDirectorySatisfiesValidation(): void
+    public function testLegacyEditorWithoutAnIsolatedPreviewIsRejected(): void
     {
-        foreach (EditorBundle::ASSET_DIRS as $dir) {
-            $this->recursiveDelete($this->fixtureDir . '/dist');
-            $this->makeBundle([$dir]);
-            $this->assertTrue(EditorBundleFixture::isAvailable(), "Bundle with only {$dir}/ should be valid.");
-        }
+        $this->makeBundle(['app', 'libs', 'files']);
+
+        $this->assertFalse(EditorBundleFixture::isAvailable());
+        touch(EditorBundleFixture::getPath() . '/app/preview.html');
+        $this->assertFalse(EditorBundleFixture::isAvailable());
     }
 
     public function testAbsentBundleIsUnavailable(): void
@@ -72,6 +73,7 @@ final class EditorBundleTest extends TestCase
     public function testBundleWithoutIndexIsRejected(): void
     {
         mkdir($this->fixtureDir . '/dist/static/app', 0755, true);
+        file_put_contents(EditorBundleFixture::getPath() . '/app/preview.html', '<!doctype html>');
 
         $this->assertFalse(EditorBundleFixture::isAvailable());
     }

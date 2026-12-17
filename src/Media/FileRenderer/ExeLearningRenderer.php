@@ -182,6 +182,11 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         return $html;
     }
 
+    protected function isEditorAvailable(): bool
+    {
+        return EditorBundle::isAvailable();
+    }
+
     /**
      * The "Edit in eXeLearning" button, or an empty string when editing is not
      * offered on this request.
@@ -192,7 +197,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
      */
     protected function renderEditButton(PhpRenderer $view, MediaRepresentation $media): string
     {
-        if (!EditorBundle::isAvailable()) {
+        if (!$this->isEditorAvailable()) {
             return '';
         }
 

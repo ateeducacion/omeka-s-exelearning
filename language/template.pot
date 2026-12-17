@@ -53,11 +53,10 @@ msgstr ""
 msgid "Embedded Editor"
 msgstr ""
 
-#: Module.php:879 src/Controller/EditorController.php:80
+#: src/Service/EditorBundle.php:18
 msgid ""
-"This installation does not include the embedded editor, so editing "
-"eXeLearning content is disabled. Official release packages include it; "
-"development checkouts must build it with \"make build-editor\"."
+"Editing requires an embedded editor with isolated preview. Install a "
+"compatible module package or build a matching editor with \"make build-editor\"."
 msgstr ""
 
 #: view/exelearning/admin/media-show.phtml:21
@@ -263,9 +262,7 @@ msgid "Download failed. Please try again."
 msgstr ""
 
 #: src/Service/DownloadFormats.php:268
-msgid ""
-"This format requires the embedded editor, which is not included in this "
-"installation."
+msgid "This format requires a compatible embedded editor."
 msgstr ""
 
 #: src/Media/FileRenderer/ExeLearningRenderer.php:123

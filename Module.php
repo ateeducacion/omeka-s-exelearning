@@ -874,10 +874,7 @@ JS
     /**
      * Warn when the bundled editor is missing.
      *
-     * The editor ships inside the module package (ADR-28-01), so in a normal
-     * installation there is nothing to show or do here; the section only
-     * appears when the bundle is absent (e.g. a development checkout that has
-     * not run `make build-editor`).
+     * Explain why a missing or incompatible editor cannot be used (ADR-28-01).
      *
      * @param PhpRenderer $renderer
      * @return string
@@ -896,10 +893,7 @@ JS
         $html .= '<legend>' . $renderer->escapeHtml($translate('Embedded Editor')) . '</legend>';
         $html .= '<div class="field"><div class="field-meta"></div><div class="inputs">';
         $html .= '<p><span style="color: #dc3232;">&#10007;</span> ';
-        $html .= $renderer->escapeHtml($translate(
-            'This installation does not include the embedded editor, so editing eXeLearning content is disabled.'
-            . ' Official release packages include it; development checkouts must build it with "make build-editor".'
-        ));
+        $html .= $renderer->escapeHtml($translate(EditorBundle::UNAVAILABLE_MESSAGE));
         $html .= '</p>';
         $html .= '</div></div>';
         $html .= '</fieldset>';

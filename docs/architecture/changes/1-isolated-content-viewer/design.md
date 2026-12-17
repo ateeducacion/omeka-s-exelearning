@@ -90,20 +90,21 @@ the play control. Verify that media stays over its placeholder when resizing or 
 
 ## Internationalization considerations
 
-Existing gettext labels and package translations are reused. The player provides its own
-translation fallbacks. No new module catalog entries.
+Gettext covers the incompatible-editor warning and disabled export label in English and
+Spanish. The player supplies its own translation fallbacks.
 
 ## Backward compatibility
 
 Keep published hashes, metadata, source downloads, JSON-LD URLs and teacher mode. Older Unix
 files with literal question marks still resolve.
 Courses depending on the site's storage, direct window access or unsupported external frames
-need adaptation. The editor pin has not changed.
+need adaptation. The current editor pin predates isolated preview. Editing and editor-based
+exports require a [matching build](../../../preview-serving-contract.md#editor-compatibility).
 
 ## Migration/rollout
 
-Apply the web-server rules first. Test the packaged module on a copy of the site before
-upgrading. Existing media need no reimport. A rollback to a version with same-origin scripts
+Pair the editor and module, then run `make check-editor`. Apply the web-server rules and test
+the packaged module on a copy of the site before upgrading. Existing media need no reimport. A rollback to a version with same-origin scripts
 would restore that exposure. Stop serving untrusted packages before such a rollback.
 
 ## Testing strategy

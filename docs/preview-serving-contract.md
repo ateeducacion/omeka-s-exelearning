@@ -14,15 +14,34 @@ images and media. Check the providers and scripts used by your courses before de
 An opaque origin prevents access to the surrounding page and its storage. The child supplies
 temporary storage for iDevices. Reloading can lose progress.
 
-The bundled editor remains a separate, trusted application. A build with
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55) isolates its preview locally
-in a panel or a separate tab. The course stays in the browser during preview. The editor pin in
-`.editor-version` still names the previous release. Test editor preview with a matching development
-build until an upstream release includes the change. The published viewer ships its own player.
+## Editor compatibility
+
+The editor is a trusted application. An isolated preview was tested in the
+[eXeLearning #55 pilot](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
+Use the exact editor revision listed under [Reproducing the shared files](#reproducing-the-shared-files)
+to test this branch. From a clean module checkout with Bun and Node installed, set `REVISION`
+to that full SHA and run
+
+```sh
+EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
+EXELEARNING_EDITOR_REF="$REVISION" EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
+make check-editor
+```
+
+The build replaces the local `exelearning/` source directory. At runtime the module checks for
+`index.html` and `app/preview.html`. The latter is absent in `v4.0.6`, which allowed same-origin
+scripts in the editor preview. Do not copy the marker into an older build. `make package` also
+checks both media manifests and verifies the scripts against the pinned build before changing
+module metadata.
+
+Wait for a matching upstream editor release before updating `.editor-version` and the Playground
+blueprint together, then build and test the module package. The current pin still refers to
+`v4.0.6`. Published viewing is independent of the embedded editor. Omeka disables editing and
+editor-based exports when the required entry points are missing.
 
 ## Local preview and upgrades
 
-The static editor builds the preview from the current project, including unsaved edits. It owns
+The static editor builds the preview in the browser from the current project, including unsaved edits. It owns
 the preview frame, detached tab and cleanup. Omeka receives the project on save. It has no
 temporary archive endpoint, preview credential or draft cache. Published media keep their hashes.
 Existing files with a literal question mark on Unix are still readable with `what%3F.txt`.
