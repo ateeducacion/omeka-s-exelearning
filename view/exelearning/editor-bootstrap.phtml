@@ -61,6 +61,14 @@ $configScript = <<<SCRIPT
             if (cfg.saveEndpoint) {
                 var m = cfg.saveEndpoint.match(/\/api\/exelearning\/.+/);
                 if (m) cfg.saveEndpoint = base + m[0];
+                // The anonymous export bootstrap has neither save access nor a preview token.
+                if (cfg.previewToken) {
+                    cfg.previewSnapshot = {
+                        managementUrl: base + '/api/exelearning/preview-session/' + cfg.mediaId,
+                        servingBaseUrl: base + '/exelearning/preview/',
+                        managementHeaders: { 'X-CSRF-Token': cfg.previewToken }
+                    };
+                }
             }
         })();
 
@@ -128,6 +136,7 @@ $configScript = <<<SCRIPT
             basePath: {$editorBaseUrlJs},
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
+            previewSnapshot: window.__OMEKA_EXE_CONFIG__.previewSnapshot,
             hideUI: {
                 fileMenu: true,
                 saveButton: true,
@@ -135,15 +144,8 @@ $configScript = <<<SCRIPT
             },
         };
 
-        // Only the editor's preview worker (preview-sw.js) may register: the
-        // editor serves its new-tab (fullscreen) preview only through it, and
-        // stubbing it left that button dead (exelearning/exelearning issue
-        // 2773). Every other registration is rejected: the hidden export
-        // iframe (exportOnly, reachable by anonymous visitors) never needs a
-        // worker, and the editor's offline PWA worker (service-worker.js) has
-        // no place inside Omeka. The editor catches the rejection and falls
-        // back to the blob: preview, as it does where the worker cannot
-        // register at all (e.g. the Omeka S Playground). See ADR-74-01.
+        // Older editors need preview-sw.js for the detached tab (ADR-74-01).
+        // Keep the PWA worker and the anonymous export iframe out of this scope.
         (function() {
             if (!("serviceWorker" in navigator)) return;
             var container = navigator.serviceWorker;

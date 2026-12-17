@@ -45,14 +45,20 @@
      * Initialize viewer functionality.
      */
     function init() {
+        if (window.exeExternalMediaHost) {
+            document.querySelectorAll('.exelearning-player iframe.exelearning-iframe[sandbox]').forEach(function(frame) {
+                window.exeExternalMediaHost.attach(frame, { inline: true, policy: { strict: true } });
+            });
+        }
+
         // Handle fullscreen buttons
         document.querySelectorAll('.exelearning-fullscreen-btn').forEach(function(button) {
             button.addEventListener('click', function(e) {
                 e.preventDefault();
                 var targetId = this.getAttribute('data-target');
-                var iframe = document.getElementById(targetId);
-                if (iframe) {
-                    toggleFullscreen(iframe);
+                var player = document.getElementById(targetId);
+                if (player) {
+                    toggleFullscreen(player);
                 }
             });
         });

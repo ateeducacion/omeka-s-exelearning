@@ -308,3 +308,19 @@ test('waits for DOMContentLoaded when the document is still loading', () => {
     message(env, source, { type: 'DOCUMENT_CHANGED' });
     assert.equal(editor.hasUnsavedChanges, true);
 });
+
+test('saving keeps the detached player link and teacher mode on the new hash', () => {
+    const { env, editor } = setup({
+        html: '<div id="exelearning-viewer-1">'
+            + '<iframe data-exe-content-path="/old/index.html?exe-teacher=1"></iframe>'
+            + '<a data-exe-content-path="/old?exe-teacher=1">open</a></div>',
+    });
+    env.window.exelearningContentBase = ORIGIN + '/scope';
+    const hash = 'a'.repeat(40);
+    message(env, open(env, editor), {
+        type: 'exelearning-save-complete', contentPath: '/exelearning/content/' + hash + '/index.html',
+    });
+    const viewer = env.document.getElementById('exelearning-viewer-1');
+    assert.equal(viewer.querySelector('iframe').src, ORIGIN + '/scope/exelearning/content/' + hash + '/index.html?exe-teacher=1');
+    assert.equal(viewer.querySelector('a').href, ORIGIN + '/scope/exelearning/viewer/' + hash + '?exe-teacher=1');
+});

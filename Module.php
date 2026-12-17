@@ -305,6 +305,11 @@ class Module extends AbstractModule
             [$this, 'handleMediaCreate']
         );
 
+        // ItemAdapter hydrates nested uploads directly, without a media api.create.post.
+        foreach (['api.create.post', 'api.update.post'] as $event) {
+            $sharedEventManager->attach('Omeka\Api\Adapter\ItemAdapter', $event, [$this, 'handleItemSave']);
+        }
+
         // Clean up extracted content when a media is removed. This is the
         // Doctrine lifecycle event, not an api.delete.* one, for the same
         // reason Omeka's own core Module attaches deleteMediaFiles() here:
@@ -673,15 +678,31 @@ JS
      */
     public function handleMediaCreate(Event $event)
     {
+        $this->processMedia($event->getParam('response')->getContent()->getId());
+    }
+
+    public function handleItemSave(Event $event): void
+    {
+        if (empty($event->getParam('request')->getContent()['o:media'])) {
+            return;
+        }
+        foreach ($event->getParam('response')->getContent()->getMedia() as $media) {
+            if ($media->getRenderer() !== 'exelearning_renderer') {
+                continue;
+            }
+            $data = $media->getData();
+            if (empty($data['exelearning_processed']) && empty($data['exelearning_extracted_hash'])
+                && empty($data['exelearning_process_error'])
+            ) {
+                $this->processMedia($media->getId());
+            }
+        }
+    }
+
+    private function processMedia(int $mediaId): void
+    {
         $services = $this->getServiceLocator();
         $logger = $services->get('Omeka\Logger');
-
-        $response = $event->getParam('response');
-        $entity = $response->getContent();
-
-        // The api.create.post event provides an Entity, not a Representation.
-        // Convert to Representation via API read for consistent method calls.
-        $mediaId = $entity->getId();
         $logger->info(sprintf('ExeLearning: handleMediaCreate called for media %d', $mediaId));
 
         try {

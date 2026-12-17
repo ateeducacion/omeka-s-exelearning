@@ -396,14 +396,16 @@
             var viewer = document.getElementById('exelearning-viewer-' + this.currentMediaId);
             if (data.contentPath && viewer) {
                 var base = window.exelearningContentBase || window.location.origin;
-                var url = base + data.contentPath;
                 viewer.querySelectorAll('[data-exe-content-path]').forEach(function(el) {
-                    el.setAttribute('data-exe-content-path', data.contentPath);
-                    if (el.tagName === 'IFRAME') {
-                        el.src = url;
-                    } else {
-                        el.href = url;
+                    var path = data.contentPath;
+                    if (el.tagName === 'A') {
+                        path = path.replace(/\/content\/([a-f0-9]{40})\/index\.html/, '/viewer/$1');
                     }
+                    if (el.getAttribute('data-exe-content-path').endsWith('?exe-teacher=1')) {
+                        path += '?exe-teacher=1';
+                    }
+                    el.setAttribute('data-exe-content-path', path);
+                    el[el.tagName === 'IFRAME' ? 'src' : 'href'] = base + path;
                 });
             }
             // Always close the modal after a successful save — avoid

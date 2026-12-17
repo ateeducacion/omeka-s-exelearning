@@ -153,3 +153,19 @@ test('when the document is still loading, work starts after DOMContentLoaded', (
     env.fire(button, 'click');
     assert.deepEqual(calls, ['requestFullscreen']);
 });
+
+test('only sandboxed package frames get a strict inline host', () => {
+    const env = createEnvironment();
+    env.document.body.innerHTML = '<div class="exelearning-player">'
+            + '<iframe id="course" class="exelearning-iframe" sandbox="allow-scripts"></iframe>'
+            + '<iframe class="exelearning-iframe"></iframe><iframe sandbox="allow-scripts"></iframe>'
+            + '</div><iframe class="exelearning-iframe" sandbox="allow-scripts"></iframe>';
+    const mounted = [];
+    env.window.exeExternalMediaHost = {
+        attach(frame, options) {
+            mounted.push([frame.id, options.inline, options.policy.strict]);
+        },
+    };
+    env.loadScript(SCRIPT);
+    assert.deepEqual(mounted, [['course', true, true]]);
+});

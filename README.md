@@ -21,7 +21,7 @@ Omeka S module for eXeLearning content management. Upload, view and edit eXeLear
 - **Automatic Extraction**: ELPX files are automatically extracted and ready to display
 - **Embedded Editor**: Edit eXeLearning content directly from Omeka S without leaving the browser
 - **Automatic Thumbnails**: Generates visual thumbnails from the content's first page
-- **Secure Content Delivery**: All content served through a secure proxy with CSP headers and iframe sandboxing
+- **Isolated viewer**. Author and theme scripts run inside the course. Supported videos play in place, including in a new tab and in fullscreen.
 
 ## Installation
 
@@ -33,7 +33,7 @@ Omeka S module for eXeLearning content management. Upload, view and edit eXeLear
 
 ### Server Configuration (nginx)
 
-Add these rules to your nginx configuration:
+Apply [the nginx rules](data/nginx-exelearning.conf) with your installation prefix. Direct access to extracted documents must return 403 or 404. Keep the CSP response header on the content and preview routes.
 
 ```nginx
 # Block direct access to extracted files and uploaded styles
@@ -48,12 +48,17 @@ location ^~ /files/exelearning-styles/ {
 location ^~ /exelearning/content/ {
     try_files $uri /index.php$is_args$args;
 }
+location ^~ /exelearning/preview/ {
+    try_files $uri /index.php$is_args$args;
+}
 location ^~ /exelearning/styles/ {
     try_files $uri /index.php$is_args$args;
 }
 ```
 
-Apache is supported automatically via the included `.htaccess` file.
+On Apache, enable the supplied `.htaccess` rules. On either server, open an uploaded item and check that
+the viewer works while its raw `/files/exelearning/{hash}/index.html` URL is inaccessible.
+See [how the viewer serves content](docs/preview-serving-contract.md) for deployment checks and limits.
 
 ### From Source (Development)
 
@@ -78,6 +83,13 @@ EXELEARNING_EDITOR_REF=vX.Y.Z EXELEARNING_EDITOR_REF_TYPE=tag make build-editor
 1. Navigate to an Item in Omeka S
 2. Click **Add media** and select your `.elpx` file
 3. Save the item — the content will be displayed in the media viewer
+
+### Viewing content
+
+Open a media item or use **Open in new window**. The trusted viewer positions supported external video
+over its placeholder after you press Play. If a provider refuses playback, use the fallback link.
+Scripts inside a package cannot access the surrounding Omeka page. Course storage is temporary.
+External images, scripts on the allowlist and media may still contact third parties.
 
 ### Editing Content
 

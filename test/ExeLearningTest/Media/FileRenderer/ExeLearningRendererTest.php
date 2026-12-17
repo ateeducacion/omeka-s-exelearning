@@ -881,19 +881,12 @@ class ExeLearningRendererTest extends TestCase
 
         $result = $renderer->render($view, $media);
 
-        // Pinned so that changing it means editing a test that explains why.
-        // This value is NOT an isolation boundary: allow-same-origin with
-        // allow-scripts lets package JavaScript act as the Omeka origin. It is
-        // preserved only so this change alters renderer registration without
-        // also altering the security posture, and because dropping the flag
-        // alone breaks the viewer without hardening anything. PR #21 replaces
-        // this with an opaque-origin viewer; see ADR-39-02. allow-downloads
-        // lets the package's own .elpx download button save its file
-        // (ADR-63-01).
-        $this->assertStringContainsString(
-            'sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads"',
-            $result
-        );
+        $this->assertStringContainsString('sandbox="allow-scripts allow-forms allow-downloads"', $result);
+        $this->assertStringNotContainsString('allow-same-origin', $result);
+        $this->assertStringNotContainsString('allow-popups', $result);
+        $this->assertStringContainsString('data-exe-content-path="/exelearning/viewer/' . $hash . '"', $result);
+        $this->assertStringContainsString('data-target="exelearning-iframe-1-player"', $result);
+        $this->assertContains('/modules/ExeLearning/js/exe_external_media/exe-external-media-host.min.js', $view->headScript()->files);
         $this->assertStringContainsString('referrerpolicy="no-referrer"', $result);
     }
 

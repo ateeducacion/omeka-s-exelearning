@@ -447,6 +447,8 @@ class ModuleTest extends TestCase
         $this->assertSame([
             'Omeka\Api\Adapter\MediaAdapter::api.hydrate.post',
             'Omeka\Api\Adapter\MediaAdapter::api.create.post',
+            'Omeka\Api\Adapter\ItemAdapter::api.create.post',
+            'Omeka\Api\Adapter\ItemAdapter::api.update.post',
             'Omeka\Entity\Media::entity.remove.post',
             'Omeka\Controller\Admin\Media::view.show.after',
             '*::view.layout',
@@ -879,6 +881,38 @@ class ModuleTest extends TestCase
         $module->handleMediaHydrate(new Event('api.hydrate.post', null, ['entity' => $entity]));
 
         $this->assertNull($entity->renderer);
+    }
+
+    public function testItemUploadsAreProcessedOnceBeforeFirstView(): void
+    {
+        $elp = new FakeElpFileService(null, false, false, false);
+        $module = new TestableModule(new TestServiceLocator([
+            'Omeka\Logger' => new Logger(),
+            'Omeka\ApiManager' => new FakeApiManager($this->makeMedia('course.elpx', 12)),
+            ElpFileService::class => $elp,
+        ]));
+        $item = new class {
+            public array $media = [];
+            public function getMedia(): array
+            {
+                return $this->media;
+            }
+        };
+        $item->media[] = new FakeMediaEntity('unrelated.png');
+        foreach ([[], ['exelearning_processed' => '1'], ['exelearning_extracted_hash' => 'old'],
+            ['exelearning_process_error' => 'Invalid ZIP']] as $data) {
+            $media = new FakeMediaEntity('course.elpx', 12, $data);
+            $media->setRenderer('exelearning_renderer');
+            $item->media[] = $media;
+        }
+        $module->handleItemSave(new Event('api.update.post', null, [
+            'request' => new FakeApiRequest([]),
+        ]));
+        $module->handleItemSave(new Event('api.create.post', null, [
+            'request' => new FakeApiRequest(['o:media' => [['o:ingester' => 'upload']]]),
+            'response' => new FakeApiResponse($item),
+        ]));
+        $this->assertSame(1, $elp->processCalls);
     }
 
     public function testHandleMediaCreateProcessesTheUploadedFile(): void

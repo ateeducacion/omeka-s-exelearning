@@ -210,6 +210,7 @@ test:
 
 test-js:
 	@echo "Running JavaScript tests..."
+	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash fe640e71a24bd0330c272f50b5eb7ea98e354d5296f5bab401e46bc2adb78f16
 	@node --test test/*.test.cjs
 
 # Minimum line coverage enforced by `make test-coverage`. This is a ratchet:
