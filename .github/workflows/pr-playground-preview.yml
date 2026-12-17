@@ -29,6 +29,7 @@ jobs:
           zip-url: https://github.com/${{ github.repository }}/archive/${{ github.event.pull_request.head.sha }}.zip
           blueprint-file: blueprint.json
           extra-text: >-
-            > ℹ️ The eXeLearning editor is fetched from the shared release and unpacked into the
-            module when the playground boots, so the first load may take a few extra seconds.
-            ELPX upload, viewer and preview work normally.
+            > ℹ️ Use this Playground to upload ELPX files, view published content and download
+            the original files. The bundled editor version (v4.0.6) predates isolated preview.
+            Editing, previewing unsaved changes and exporting to other formats require a matching
+            editor build.
