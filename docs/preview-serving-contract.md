@@ -27,7 +27,7 @@ temporary storage for iDevices. Reloading can lose progress.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [361ccd93a](https://github.com/ateeducacion/exelearning/commit/361ccd93af0b7d401f497824f0a69056e40b8026)
+The editor is a trusted application. Use eXeLearning [a48be0ebd](https://github.com/ateeducacion/exelearning/commit/a48be0ebd58f1fecb8413ae74231e9db0df40d3e)
 or a release containing those changes to test this branch.
 The [media bundle revision](#reproducing-the-shared-files) identifies only the player.
 From a clean module checkout with Bun and Node installed, set `REVISION` to the full editor
