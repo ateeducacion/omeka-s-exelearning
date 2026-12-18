@@ -95,6 +95,7 @@ Open a media item or use **Open in new window**. The trusted viewer positions su
 over its placeholder after you press Play. If a provider refuses playback, use the fallback link.
 Scripts inside a package cannot access the surrounding Omeka page. Course storage is temporary.
 External images, scripts on the allowlist and media may still contact third parties.
+Anyone with the published package URL can read it, even if the item or medium is private.
 
 ### Editing Content
 

@@ -2,6 +2,10 @@
 
 ## Viewer and editor
 
+**Anyone with a published package URL can open it.** Marking an item or
+medium private restricts its metadata. The content and viewer routes still
+accept the package hash. Keep confidential material out of these packages.
+
 Open a media item in Omeka or use `/exelearning/viewer/{hash}` for a separate tab. Both contain an
 iframe at `/exelearning/content/{hash}/index.html`. The two frames and the HTML response use the same
 sandbox tokens. Author and theme scripts run without a permission prompt. Even a direct navigation to
@@ -23,7 +27,7 @@ temporary storage for iDevices. Reloading can lose progress.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [cdabf9886](https://github.com/ateeducacion/exelearning/commit/cdabf98868e1b1abc38a553f9e93d0715f7907c1)
+The editor is a trusted application. Use eXeLearning [361ccd93a](https://github.com/ateeducacion/exelearning/commit/361ccd93af0b7d401f497824f0a69056e40b8026)
 or a release containing those changes to test this branch.
 The [media bundle revision](#reproducing-the-shared-files) identifies only the player.
 From a clean module checkout with Bun and Node installed, set `REVISION` to the full editor
