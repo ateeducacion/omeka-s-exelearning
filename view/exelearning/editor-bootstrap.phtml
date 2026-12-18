@@ -135,44 +135,6 @@ $configScript = <<<SCRIPT
             },
         };
 
-        // Only the editor's preview worker (preview-sw.js) may register: the
-        // editor serves its new-tab (fullscreen) preview only through it, and
-        // stubbing it left that button dead (exelearning/exelearning issue
-        // 2773). Every other registration is rejected: the hidden export
-        // iframe (exportOnly, reachable by anonymous visitors) never needs a
-        // worker, and the editor's offline PWA worker (service-worker.js) has
-        // no place inside Omeka. The editor catches the rejection and falls
-        // back to the blob: preview, as it does where the worker cannot
-        // register at all (e.g. the Omeka S Playground). See ADR-74-01.
-        (function() {
-            if (!("serviceWorker" in navigator)) return;
-            var container = navigator.serviceWorker;
-            if (!container || typeof container.register !== "function") return;
-            var cfg = window.__OMEKA_EXE_CONFIG__ || {};
-            var allowPreview = !cfg.exportOnly;
-            var originalRegister = container.register.bind(container);
-            function scriptPath(scriptURL) {
-                try {
-                    return new URL(String(scriptURL), window.location.href).pathname;
-                } catch (e) {
-                    return "";
-                }
-            }
-            try {
-                container.register = function(scriptURL, options) {
-                    var path = scriptPath(scriptURL);
-                    if (allowPreview && /\/preview-sw\.js$/.test(path)) {
-                        return originalRegister(scriptURL, options);
-                    }
-                    return Promise.reject(new Error(
-                        "[Omeka Mode] Service worker registration disabled: " + path
-                    ));
-                };
-            } catch (e) {
-                // Non-writable in some embeds: leave the registration alone.
-            }
-        })();
-
         // Handle CSS/JS 404 errors gracefully
         (function() {
             var originalFetch = window.fetch;

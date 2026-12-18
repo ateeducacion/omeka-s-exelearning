@@ -42,6 +42,7 @@ source. `handleMediaHydrate()` probes with `method_exists()` and falls back to
 All identifiers are attached in `Module::attachListeners()`:
 
 - `Omeka\Api\Adapter\MediaAdapter` — `api.hydrate.post`, `api.create.post`
+- `Omeka\Api\Adapter\ItemAdapter` — `api.create.post`, `api.update.post` for nested media uploads
 - `Omeka\Entity\Media` — `entity.remove.post`
 - `Omeka\Api\Representation\MediaRepresentation` — `rep.resource.json`
 - `Omeka\Controller\Admin\Media` — `view.show.after`
@@ -100,23 +101,11 @@ stays cheap on every other media in the installation.
 
 ## The module's own endpoints
 
-`/api/exelearning/*` is a plain Laminas route tree served by `ApiController` —
-it is **not** part of Omeka's REST API and gets none of its authentication.
-Every state-changing action must therefore do both checks itself, in order:
+`/api/exelearning/*` uses Laminas routes in `ApiController`.
+Check the method, identity, CSRF token and resource permissions on each write.
 
-```php
-if (!$this->validateCsrf($request)) {            // CsrfValidationTrait
-    return new ApiProblemResponse(new ApiProblem(403, 'Invalid CSRF token'));
-}
-$acl = $this->getEvent()->getApplication()->getServiceManager()->get('Omeka\Acl');
-if (!$acl->userIsAllowed('Omeka\Entity\Media', 'update')) {
-    return new ApiProblemResponse(new ApiProblem(403, 'Permission denied'));
-}
-```
-
-The token is accepted from the `csrf` POST field, the `X-CSRF-Token` header, or
-the `csrf` query parameter; an absent token is a rejection. CSRF validates a session-bound request token,
-the ACL checks authorisation — neither substitutes for the other.
+Read CSRF from the POST field or the `X-CSRF-Token` header. Reject missing tokens and never
+put them in query strings. Check `EditPermission::userCanEdit()` on the target media.
 
 ## Verification
 

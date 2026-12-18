@@ -11,8 +11,6 @@ class ContentControllerFactory implements FactoryInterface
 {
     public function __invoke(ContainerInterface $container, $requestedName, array $options = null)
     {
-        $basePath = FilesPath::resolve($container) . '/exelearning';
-
-        return new ContentController($basePath);
+        return new ContentController(FilesPath::resolve($container) . '/exelearning');
     }
 }

@@ -385,25 +385,21 @@
          * @param {object} data The message data.
          */
         onSaveComplete: function(data) {
-            // Saving creates a NEW extraction hash and deletes the old one, so
-            // every element still pointing at the old hash (the preview iframe
-            // AND the "open in new tab"/"fullscreen" link) must be repointed —
-            // otherwise the stale links 404 against the now-deleted extraction.
-            // Use window.exelearningContentBase (set by the page's inline script)
-            // so the playground SW scope prefix is preserved.
-            // Only the edited media's viewer: a public item page can show
-            // several eXeLearning media, each with its own extraction.
-            var viewer = document.getElementById('exelearning-viewer-' + this.currentMediaId);
-            if (data.contentPath && viewer) {
+            // Save replaces the extraction hash. Refresh every copy of this media,
+            // including detached links, and preserve the Playground scope.
+            if (data.contentPath) {
                 var base = window.exelearningContentBase || window.location.origin;
-                var url = base + data.contentPath;
-                viewer.querySelectorAll('[data-exe-content-path]').forEach(function(el) {
-                    el.setAttribute('data-exe-content-path', data.contentPath);
-                    if (el.tagName === 'IFRAME') {
-                        el.src = url;
-                    } else {
-                        el.href = url;
+                var viewer = '.exelearning-viewer[data-media-id="' + Number(this.currentMediaId) + '"]';
+                document.querySelectorAll(viewer + ' [data-exe-content-path]').forEach(function(el) {
+                    var path = data.contentPath;
+                    if (el.tagName === 'A') {
+                        path = path.replace(/\/content\/([a-f0-9]{40})\/index\.html/, '/viewer/$1');
                     }
+                    if (el.getAttribute('data-exe-content-path').endsWith('?exe-teacher=1')) {
+                        path += '?exe-teacher=1';
+                    }
+                    el.setAttribute('data-exe-content-path', path);
+                    el[el.tagName === 'IFRAME' ? 'src' : 'href'] = base + path;
                 });
             }
             // Always close the modal after a successful save — avoid

@@ -22,7 +22,7 @@ endif
 
 .PHONY: help check-docker check-bun up upd down pull build lint fix shell clean seed \
         fetch-editor-source build-editor build-editor-no-update clean-editor \
-        package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
+        verify-player check-editor package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
         architecture-records architecture-check
 
 # ============================================================================
@@ -41,6 +41,7 @@ check-bun:
 
 EDITOR_SUBMODULE_PATH := exelearning
 EDITOR_OUTPUT_DIR := $(CURDIR)/dist/static
+EDITOR_PLAYER_DIR := dist/static/app/common/exe_external_media/dist
 EDITOR_REPO_DEFAULT := https://github.com/exelearning/exelearning.git
 EDITOR_REF_DEFAULT := main
 
@@ -208,7 +209,10 @@ test:
 	@echo "Running unit tests..."
 	@"vendor/bin/phpunit" -c test/phpunit.xml
 
-test-js:
+verify-player:
+	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash 377612d79bf16eadbd626b6058e86512a2940bf955520c2316f08942ea8d80c0
+
+test-js: verify-player
 	@echo "Running JavaScript tests..."
 	@node --test test/*.test.cjs
 
@@ -253,6 +257,20 @@ test-coverage:
 # Packaging
 # ============================================================================
 
+# The editor and published viewer must ship the same verified player.
+check-editor: verify-player
+	@for file in dist/static/index.html dist/static/app/preview.html; do \
+		if [ ! -f "$$file" ] || [ ! -r "$$file" ] || [ ! -s "$$file" ]; then \
+			echo "Missing or invalid $$file. Build a compatible editor with isolated preview." >&2; \
+			exit 1; \
+		fi; \
+	done
+	@cmp -s asset/js/exe_external_media/exe-external-media.manifest.json $(EDITOR_PLAYER_DIR)/exe-external-media.manifest.json || { \
+		echo "The editor and module must use the same external media build." >&2; \
+		exit 1; \
+	}
+	@node asset/js/exe_external_media/verify.mjs $(EDITOR_PLAYER_DIR)
+
 package:
 	@if [ -z "$(VERSION)" ]; then \
 		echo "Error: VERSION not specified. Use 'make package VERSION=1.2.3'"; \
@@ -266,16 +284,7 @@ package:
 		echo "Error: VERSION '$(VERSION)' must be X.Y.Z or X.Y.Z-(alpha|beta|rc).N (Omeka S cannot parse other labels, see ADR-40-01)." >&2; \
 		exit 1; \
 	fi
-	@# The embedded editor is a release artifact (ADR-28-01): never produce a
-	@# package without a valid bundled editor.
-	@if [ ! -r dist/static/index.html ]; then \
-		echo "Error: dist/static/index.html is missing or unreadable. Build the editor with 'make build-editor' before packaging." >&2; \
-		exit 1; \
-	fi
-	@if [ ! -d dist/static/app ] && [ ! -d dist/static/libs ] && [ ! -d dist/static/files ]; then \
-		echo "Error: dist/static/ is missing the expected editor asset directories (app/, libs/ or files/)." >&2; \
-		exit 1; \
-	fi
+	@$(MAKE) check-editor
 	@if [ ! -f .editor-version ] || [ -z "$$(tr -d '[:space:]' < .editor-version)" ]; then \
 		echo "Error: .editor-version is missing or empty; it must name the bundled editor version." >&2; \
 		exit 1; \
@@ -402,6 +411,7 @@ help:
 	@echo "  architecture-check     - Validate architecture record identifiers/metadata"
 	@echo ""
 	@echo "Packaging:"
+	@echo "  check-editor           - Verify the bundled editor and both copies of the media player"
 	@echo "  package VERSION=x.y.z  - Generate a .zip package of the module"
 	@echo ""
 	@echo "Translations (i18n):"

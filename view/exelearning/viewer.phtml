@@ -1,0 +1,23 @@
+<?php
+use ExeLearning\Service\ElpFileService;
+
+// Relative links also work behind the browser-only Playground scope.
+$src = '../content/' . $hash . '/index.html' . ($teacher ? '?exe-teacher=1' : '');
+?>
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>eXeLearning</title>
+    <link rel="stylesheet" href="../../modules/ExeLearning/asset/css/exelearning.css">
+    <script defer src="../../modules/ExeLearning/asset/js/exe_external_media/exe-external-media-host.min.js"></script>
+    <script defer src="../../modules/ExeLearning/asset/js/exelearning-viewer.js"></script>
+</head>
+<body class="exelearning-detached">
+    <div class="exelearning-player">
+        <iframe class="exelearning-iframe" title="eXeLearning" sandbox="<?= ElpFileService::SANDBOX ?>"
+            src="<?= $this->escapeHtmlAttr($src) ?>" referrerpolicy="no-referrer" allowfullscreen></iframe>
+    </div>
+</body>
+</html>

@@ -7,25 +7,28 @@ const { createEnvironment } = require('./support/dom.cjs');
 
 const SCRIPT = path.join(__dirname, '..', 'asset', 'js', 'exelearning-viewer.js');
 
+function addViewer(env) {
+    const viewer = env.document.createElement('div');
+    viewer.className = 'exelearning-viewer';
+    viewer.setAttribute('data-media-id', '1');
+    viewer.innerHTML = '<button class="exelearning-fullscreen-btn"><span>Fullscreen</span></button>'
+        + '<div class="exelearning-player">'
+        + '<iframe class="exelearning-iframe" sandbox="allow-scripts"></iframe></div>';
+    env.document.body.appendChild(viewer);
+    return { player: viewer.querySelector('.exelearning-player'), button: viewer.querySelector('button') };
+}
+
 function setup(options = {}) {
     const env = createEnvironment({ readyState: options.readyState || 'complete' });
-    const iframe = env.document.createElement('iframe');
-    iframe.id = options.iframeId || 'exe-frame';
-    env.document.body.appendChild(iframe);
-
-    const button = env.document.createElement('button');
-    button.className = 'exelearning-fullscreen-btn';
-    button.setAttribute('data-target', iframe.id);
-    env.document.body.appendChild(button);
-
+    const viewer = addViewer(env);
     env.loadScript(SCRIPT);
-    return { env, iframe, button };
+    return { env, ...viewer };
 }
 
 test('enters fullscreen with the unprefixed API when available', () => {
-    const { env, iframe, button } = setup();
+    const { env, player, button } = setup();
     const calls = [];
-    iframe.requestFullscreen = () => calls.push('requestFullscreen');
+    player.requestFullscreen = () => calls.push('requestFullscreen');
 
     env.fire(button, 'click');
 
@@ -39,9 +42,9 @@ test('enters fullscreen with each vendor-prefixed API', () => {
         ['msRequestFullscreen'],
     ];
     for (const [name] of variants) {
-        const { env, iframe, button } = setup();
+        const { env, player, button } = setup();
         const calls = [];
-        iframe[name] = () => calls.push(name);
+        player[name] = () => calls.push(name);
 
         env.fire(button, 'click');
 
@@ -50,9 +53,9 @@ test('enters fullscreen with each vendor-prefixed API', () => {
 });
 
 test('exits fullscreen with the unprefixed API when a fullscreen element exists', () => {
-    const { env, iframe, button } = setup();
+    const { env, player, button } = setup();
     const calls = [];
-    env.document.fullscreenElement = iframe;
+    env.document.fullscreenElement = player;
     env.document.exitFullscreen = () => calls.push('exitFullscreen');
 
     env.fire(button, 'click');
@@ -67,9 +70,9 @@ test('exits fullscreen with each vendor-prefixed API', () => {
         ['msFullscreenElement', 'msExitFullscreen'],
     ];
     for (const [elementField, method] of variants) {
-        const { env, iframe, button } = setup();
+        const { env, player, button } = setup();
         const calls = [];
-        env.document[elementField] = iframe;
+        env.document[elementField] = player;
         env.document[method] = () => calls.push(method);
 
         env.fire(button, 'click');
@@ -78,63 +81,50 @@ test('exits fullscreen with each vendor-prefixed API', () => {
     }
 });
 
-test('a button click targets the iframe named by its data-target', () => {
-    const env = createEnvironment();
-    const first = env.document.createElement('iframe');
-    first.id = 'first';
-    const second = env.document.createElement('iframe');
-    second.id = 'second';
-    env.document.body.appendChild(first);
-    env.document.body.appendChild(second);
-
-    const button = env.document.createElement('button');
-    button.className = 'exelearning-fullscreen-btn';
-    button.setAttribute('data-target', 'second');
-    env.document.body.appendChild(button);
-
-    const calls = [];
-    first.requestFullscreen = () => calls.push('first');
-    second.requestFullscreen = () => calls.push('second');
-
+test('a newly inserted copy of the same media targets its own player, even after reinitialization', () => {
+    const { env, player } = setup();
     env.loadScript(SCRIPT);
-    env.fire(button, 'click');
+    const second = addViewer(env);
+    const calls = [];
+    player.requestFullscreen = () => calls.push('first');
+    second.player.requestFullscreen = () => calls.push('second');
+
+    env.fire(second.button.querySelector('span'), 'click');
 
     assert.deepEqual(calls, ['second']);
 });
 
-test('a button whose data-target does not exist does nothing', () => {
-    const { env, button } = setup();
-    button.setAttribute('data-target', 'missing');
-    const calls = [];
-    env.document.querySelectorAll('iframe').forEach((frame) => {
-        frame.requestFullscreen = () => calls.push(frame.id);
-    });
-
+test('a button with no local player cannot open another viewer', () => {
+    const { env, player, button } = setup();
+    player.remove();
+    const second = addViewer(env);
+    second.player.requestFullscreen = () => assert.fail('wrong player');
     env.fire(button, 'click');
-
-    assert.deepEqual(calls, []);
 });
 
-test('fullscreenchange toggles is-fullscreen on every button', () => {
-    const { env, iframe, button } = setup();
-    const second = env.document.createElement('button');
-    second.className = 'exelearning-fullscreen-btn';
-    env.document.body.appendChild(second);
+test('the fullscreen indicator follows only the active player and its descendants', () => {
+    const { env, player, button } = setup();
+    const second = addViewer(env);
 
-    env.document.fullscreenElement = iframe;
+    env.document.fullscreenElement = player;
     env.fire(env.document, 'fullscreenchange');
     assert.equal(button.classList.contains('is-fullscreen'), true);
-    assert.equal(second.classList.contains('is-fullscreen'), true);
+    assert.equal(second.button.classList.contains('is-fullscreen'), false);
+
+    env.document.fullscreenElement = second.player.querySelector('iframe');
+    env.fire(env.document, 'fullscreenchange');
+    assert.equal(button.classList.contains('is-fullscreen'), false);
+    assert.equal(second.button.classList.contains('is-fullscreen'), true);
 
     env.document.fullscreenElement = null;
     env.fire(env.document, 'fullscreenchange');
     assert.equal(button.classList.contains('is-fullscreen'), false);
-    assert.equal(second.classList.contains('is-fullscreen'), false);
+    assert.equal(second.button.classList.contains('is-fullscreen'), false);
 });
 
 test('prefixed fullscreenchange events also update the buttons', () => {
-    const { env, iframe, button } = setup();
-    env.document.webkitFullscreenElement = iframe;
+    const { env, player, button } = setup();
+    env.document.webkitFullscreenElement = player;
 
     env.fire(env.document, 'webkitfullscreenchange');
 
@@ -142,9 +132,9 @@ test('prefixed fullscreenchange events also update the buttons', () => {
 });
 
 test('when the document is still loading, work starts after DOMContentLoaded', () => {
-    const { env, iframe, button } = setup({ readyState: 'loading' });
+    const { env, player, button } = setup({ readyState: 'loading' });
     const calls = [];
-    iframe.requestFullscreen = () => calls.push('requestFullscreen');
+    player.requestFullscreen = () => calls.push('requestFullscreen');
 
     env.fire(button, 'click');
     assert.deepEqual(calls, [], 'must not bind before DOMContentLoaded');
@@ -152,4 +142,21 @@ test('when the document is still loading, work starts after DOMContentLoaded', (
     env.fire(env.document, 'DOMContentLoaded');
     env.fire(button, 'click');
     assert.deepEqual(calls, ['requestFullscreen']);
+});
+
+test('observe is called once with a selector limited to sandboxed package frames', () => {
+    const env = createEnvironment();
+    env.document.body.innerHTML = '<div class="exelearning-player">'
+            + '<iframe id="course" class="exelearning-iframe" sandbox="allow-scripts"></iframe>'
+            + '<iframe class="exelearning-iframe"></iframe><iframe sandbox="allow-scripts"></iframe>'
+            + '</div><iframe class="exelearning-iframe" sandbox="allow-scripts"></iframe>';
+    const mounted = [];
+    env.window.exeExternalMediaHost = {
+        observe(selector) {
+            mounted.push(...env.document.querySelectorAll(selector).map((frame) => frame.id));
+        },
+    };
+    env.loadScript(SCRIPT);
+    env.loadScript(SCRIPT);
+    assert.deepEqual(mounted, ['course']);
 });

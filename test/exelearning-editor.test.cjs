@@ -108,11 +108,11 @@ test('DOCUMENT_LOADED does not enable save while a save is in progress', () => {
 
 test('save-complete clears state, repoints the edited viewer and closes', () => {
     const { env, editor } = setup({
-        html: '<div id="exelearning-viewer-1">'
+        html: '<div class="exelearning-viewer" data-media-id="1">'
             + '<iframe data-exe-content-path="/old/index.html"></iframe>'
             + '<a data-exe-content-path="/old/index.html" href="/old/index.html">open</a>'
             + '</div>'
-            + '<div id="exelearning-viewer-2">'
+            + '<div class="exelearning-viewer" data-media-id="2">'
             + '<iframe data-exe-content-path="/other/index.html"></iframe>'
             + '</div>',
     });
@@ -128,28 +128,28 @@ test('save-complete clears state, repoints the edited viewer and closes', () => 
     assert.equal(editor.iframe, null);
     assert.equal(editor.modal.style.display, 'none');
 
-    const first = env.document.getElementById('exelearning-viewer-1');
+    const first = env.document.querySelector('.exelearning-viewer[data-media-id="1"]');
     assert.equal(first.querySelector('iframe').src, 'https://cdn.test/files/ext/new/index.html');
     assert.equal(first.querySelector('a').href, 'https://cdn.test/files/ext/new/index.html');
     first.querySelectorAll('[data-exe-content-path]').forEach((element) => {
         assert.equal(element.getAttribute('data-exe-content-path'), '/files/ext/new/index.html');
     });
 
-    const second = env.document.getElementById('exelearning-viewer-2');
+    const second = env.document.querySelector('.exelearning-viewer[data-media-id="2"]');
     assert.equal(second.querySelector('iframe').src, '');
     assert.equal(second.querySelector('iframe').getAttribute('data-exe-content-path'), '/other/index.html');
 });
 
 test('save-complete falls back to the page origin when no content base is set', () => {
     const { env, editor } = setup({
-        html: '<div id="exelearning-viewer-3"><iframe data-exe-content-path="/old"></iframe></div>',
+        html: '<div class="exelearning-viewer" data-media-id="3"><iframe data-exe-content-path="/old"></iframe></div>',
     });
     const source = open(env, editor, 3);
 
     message(env, source, { type: 'exelearning-save-complete', contentPath: '/files/ext/new/index.html' });
 
     assert.equal(
-        env.document.getElementById('exelearning-viewer-3').querySelector('iframe').src,
+        env.document.querySelector('.exelearning-viewer[data-media-id="3"]').querySelector('iframe').src,
         ORIGIN + '/files/ext/new/index.html'
     );
 });
@@ -307,4 +307,25 @@ test('waits for DOMContentLoaded when the document is still loading', () => {
     env.fire(env.document, 'DOMContentLoaded');
     message(env, source, { type: 'DOCUMENT_CHANGED' });
     assert.equal(editor.hasUnsavedChanges, true);
+});
+
+test('saving refreshes every copy and preserves each detached link and teacher flag', () => {
+    const { env, editor } = setup({
+        html: '<div class="exelearning-viewer" data-media-id="1">'
+            + '<iframe data-exe-content-path="/old/index.html?exe-teacher=1"></iframe>'
+            + '<a data-exe-content-path="/old?exe-teacher=1">open</a></div>'
+            + '<div class="exelearning-viewer" data-media-id="1">'
+            + '<iframe data-exe-content-path="/old/index.html"></iframe>'
+            + '<a data-exe-content-path="/old">open</a></div>',
+    });
+    env.window.exelearningContentBase = ORIGIN + '/scope';
+    const hash = 'a'.repeat(40);
+    message(env, open(env, editor), {
+        type: 'exelearning-save-complete', contentPath: '/exelearning/content/' + hash + '/index.html',
+    });
+    const [viewer, repeat] = env.document.querySelectorAll('.exelearning-viewer');
+    assert.equal(repeat.querySelector('iframe').src, ORIGIN + '/scope/exelearning/content/' + hash + '/index.html');
+    assert.equal(repeat.querySelector('a').href, ORIGIN + '/scope/exelearning/viewer/' + hash);
+    assert.equal(viewer.querySelector('iframe').src, ORIGIN + '/scope/exelearning/content/' + hash + '/index.html?exe-teacher=1');
+    assert.equal(viewer.querySelector('a').href, ORIGIN + '/scope/exelearning/viewer/' + hash + '?exe-teacher=1');
 });

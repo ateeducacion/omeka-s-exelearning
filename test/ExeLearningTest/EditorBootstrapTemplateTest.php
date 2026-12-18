@@ -6,14 +6,6 @@ namespace ExeLearningTest;
 
 use PHPUnit\Framework\TestCase;
 
-/**
- * The editor serves its new-tab (fullscreen) preview only through its preview
- * Service Worker. The bootstrap used to replace navigator.serviceWorker.register
- * with a stub that resolved a fake registration, which left that button dead
- * (exelearning/exelearning issue 2773). The bootstrap now lets preview-sw.js
- * through to the real registration and rejects every other worker, and any
- * worker at all in the anonymous export iframe (ADR-74-01).
- */
 class EditorBootstrapTemplateTest extends TestCase
 {
     private static function source(string $relativePath): string
@@ -24,42 +16,19 @@ class EditorBootstrapTemplateTest extends TestCase
         return $source;
     }
 
-    public function testPreviewWorkerIsPassedToTheRealRegistration(): void
+    public function testBootstrapDeclaresEmbeddedModeInTheHead(): void
     {
         $template = self::source('view/exelearning/editor-bootstrap.phtml');
 
-        $this->assertStringContainsString(
-            'var originalRegister = container.register.bind(container);',
-            $template
-        );
-        $this->assertMatchesRegularExpression(
-            '#if \(allowPreview && /\\\\/preview-sw\\\\\.js\$/\.test\(path\)\) \{\s*'
-            . 'return originalRegister\(scriptURL, options\);#',
-            $template
-        );
+        // The paired editor checks this flag before its standalone PWA code runs.
+        $this->assertStringContainsString('window.__EXE_EMBEDDING_CONFIG__ = {', $template);
+        $this->assertStringContainsString("str_replace('</head>', " . '$configScript', $template);
     }
 
-    public function testExportIframeAndOtherWorkersAreRejectedNotStubbed(): void
+    public function testTheModuleLeavesTheServiceWorkerApiAlone(): void
     {
-        $template = self::source('view/exelearning/editor-bootstrap.phtml');
-
-        $this->assertStringContainsString('var allowPreview = !cfg.exportOnly;', $template);
-        $this->assertStringContainsString('return Promise.reject(new Error(', $template);
-        // A resolved fake registration is what disabled the fullscreen preview.
-        $this->assertStringNotContainsString('Promise.resolve({', $template);
-        $this->assertDoesNotMatchRegularExpression('/scope\s*:\s*""/', $template);
-    }
-
-    public function testRegistrationIsOverriddenOnlyOnceAndOnlyInTheBootstrap(): void
-    {
-        $assignment = '/(?:serviceWorker|container)\s*(?:\.\s*register|\[\s*["\']register["\']\s*\])\s*=(?!=)'
-            . '|defineProperty\s*\([^,]*,\s*["\']register["\']'
-            . '|ServiceWorkerContainer\s*\.\s*prototype/';
-
-        $template = self::source('view/exelearning/editor-bootstrap.phtml');
-        $this->assertSame(1, preg_match_all($assignment, $template));
-
-        $bridge = self::source('asset/js/omeka-exe-bridge.js');
-        $this->assertDoesNotMatchRegularExpression($assignment, $bridge);
+        foreach (['view/exelearning/editor-bootstrap.phtml', 'asset/js/omeka-exe-bridge.js'] as $path) {
+            $this->assertStringNotContainsString('serviceWorker', self::source($path));
+        }
     }
 }
