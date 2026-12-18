@@ -135,37 +135,6 @@ $configScript = <<<SCRIPT
             },
         };
 
-        // Older editors need preview-sw.js for the detached tab (ADR-74-01).
-        // Keep the PWA worker and the anonymous export iframe out of this scope.
-        (function() {
-            if (!("serviceWorker" in navigator)) return;
-            var container = navigator.serviceWorker;
-            if (!container || typeof container.register !== "function") return;
-            var cfg = window.__OMEKA_EXE_CONFIG__ || {};
-            var allowPreview = !cfg.exportOnly;
-            var originalRegister = container.register.bind(container);
-            function scriptPath(scriptURL) {
-                try {
-                    return new URL(String(scriptURL), window.location.href).pathname;
-                } catch (e) {
-                    return "";
-                }
-            }
-            try {
-                container.register = function(scriptURL, options) {
-                    var path = scriptPath(scriptURL);
-                    if (allowPreview && /\/preview-sw\.js$/.test(path)) {
-                        return originalRegister(scriptURL, options);
-                    }
-                    return Promise.reject(new Error(
-                        "[Omeka Mode] Service worker registration disabled: " + path
-                    ));
-                };
-            } catch (e) {
-                // Non-writable in some embeds: leave the registration alone.
-            }
-        })();
-
         // Handle CSS/JS 404 errors gracefully
         (function() {
             var originalFetch = window.fetch;

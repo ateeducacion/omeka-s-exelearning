@@ -10,7 +10,7 @@ related:
   prs: [1]
   changes: [1-isolated-content-viewer]
   adrs: [ADR-39-02, ADR-63-01]
-supersedes: []
+supersedes: [ADR-74-01]
 superseded_by: []
 ai_assistance:
   tool: "Codex"
@@ -65,6 +65,12 @@ Keep ZIP validation, media permissions, CSRF and session ownership in Omeka. Del
 planning and streaming to the namespaced PHP library. Keep preview local to the static editor.
 Offer only the normal save path to authorized editors. Disable editor entry points when the
 isolated preview shell is absent. Check the paired scripts before packaging.
+
+The paired editor opens its own preview shell. It no longer needs the worker exception in
+[ADR-74-01](ADR-74-01-let-only-the-editor-preview-worker-register.md). Omeka declares
+embedded mode before editor startup. The static editor skips its standalone service
+worker setup and cleanup during editing and anonymous export. The module leaves the
+browser's service worker API intact.
 
 ## Consequences
 

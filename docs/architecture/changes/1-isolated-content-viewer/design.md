@@ -71,7 +71,8 @@ to extracted files blocked when deploying the updated server configuration.
 ## Embedded editor impact
 
 The static editor previews locally in a panel or another tab. The module supplies save credentials
-only to authorized editors. The anonymous export bootstrap continues to block service workers.
+only to authorized editors. In embedded mode the static editor skips service worker
+registration and cleanup in both the editor and anonymous export.
 
 ## Security considerations
 
@@ -140,4 +141,4 @@ Which upstream editor release will first carry the automatic local preview used 
 | Previous temporary iframe policy | ADR-39-02 | Proposed |
 | Preserve course downloads | ADR-63-01 | Proposed |
 | Authorize site editors per media | ADR-58-01 | Proposed |
-| Restrict editor service workers | ADR-74-01 | Proposed |
+| Earlier exception for the preview worker | ADR-74-01 | Superseded |

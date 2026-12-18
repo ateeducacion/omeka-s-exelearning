@@ -23,11 +23,11 @@ temporary storage for iDevices. Reloading can lose progress.
 
 ## Editor compatibility
 
-The editor is a trusted application. An isolated preview was tested in the
-[eXeLearning #55 pilot](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-Use the exact editor revision listed under [Reproducing the shared files](#reproducing-the-shared-files)
-to test this branch. From a clean module checkout with Bun and Node installed, set `REVISION`
-to that full SHA and run
+The editor is a trusted application. Use the paired editor from
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55) to test this branch.
+The [media bundle revision](#reproducing-the-shared-files) identifies only the player.
+From a clean module checkout with Bun and Node installed, set `REVISION` to the full editor
+commit ID and run
 
 ```sh
 EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
@@ -39,7 +39,9 @@ The build replaces the local `exelearning/` source directory. At runtime the mod
 `index.html` and `app/preview.html`. The latter is absent in `v4.0.6`, which allowed same-origin
 scripts in the editor preview. Do not copy the marker into an older build. `make package` also
 checks both media manifests and verifies the scripts against the pinned build before changing
-module metadata.
+module metadata. These checks do not validate the full editor. Use a complete paired build
+that skips standalone service worker registration and cleanup when
+`window.__EXE_EMBEDDING_CONFIG__` is set. Earlier pilot builds may share the same player files.
 
 Wait for a matching upstream editor release before updating `.editor-version` and the Playground
 blueprint together, then build and test the module package. The current pin still refers to
@@ -60,6 +62,8 @@ Confirm the site path and ownership first. Keep the published `files/exelearning
 
 ## Deployment checks
 
+- Compare the site's service worker registrations before and after editing and anonymous export.
+  Both workflows must leave existing registrations intact and add none.
 - Block direct requests to extracted content and styles. Adjust [the nginx rules](../data/nginx-exelearning.conf)
   for your deployment prefix. Check that the raw file returns 403 or 404. Test this after upgrades too.
 - Preserve the response sandbox, `nosniff` and anonymous CORS. Never enable credentialed CORS
