@@ -23,8 +23,8 @@ temporary storage for iDevices. Reloading can lose progress.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use the paired editor from
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55) to test this branch.
+The editor is a trusted application. Use eXeLearning [cdabf9886](https://github.com/ateeducacion/exelearning/commit/cdabf98868e1b1abc38a553f9e93d0715f7907c1)
+or a release containing those changes to test this branch.
 The [media bundle revision](#reproducing-the-shared-files) identifies only the player.
 From a clean module checkout with Bun and Node installed, set `REVISION` to the full editor
 commit ID and run
@@ -98,7 +98,7 @@ The check compares `AssetResponse.php` and its license and rejects the obsolete 
 `--check` to regenerate the namespaced copy, then check it again. Omeka owns ZIP validation,
 file lookup, permissions, session handling and response headers.
 
-From [eXeLearning 718990b39](https://github.com/ateeducacion/exelearning/tree/718990b39f3bbc9dcaf7288af449287039b7e430)
+From [eXeLearning 28b2b7c6d](https://github.com/ateeducacion/exelearning/tree/28b2b7c6db156def05b2a332ca3e8abfdec2ed5c)
 run
 
 ```sh

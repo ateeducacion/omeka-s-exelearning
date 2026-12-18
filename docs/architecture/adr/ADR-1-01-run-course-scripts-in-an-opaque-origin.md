@@ -99,4 +99,4 @@ Verify the next bundled editor release against the same tests before updating th
 
 - [Design and rollout](../changes/1-isolated-content-viewer/design.md)
 - [Downloads in the viewer](ADR-63-01-let-the-package-download-button-work-inside-the-viewer.md)
-- [Shared player protocol](https://github.com/ateeducacion/exelearning/blob/718990b39f3bbc9dcaf7288af449287039b7e430/doc/development/external-media-vendoring.md)
+- [Shared player protocol](https://github.com/ateeducacion/exelearning/blob/28b2b7c6db156def05b2a332ca3e8abfdec2ed5c/doc/development/external-media-vendoring.md)

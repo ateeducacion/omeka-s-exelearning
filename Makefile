@@ -210,7 +210,7 @@ test:
 	@"vendor/bin/phpunit" -c test/phpunit.xml
 
 verify-player:
-	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash f5ef2402d8616d6a0dd65e2e4caa2f9f92f3ae14813d34eddd805e97568a466e
+	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash 377612d79bf16eadbd626b6058e86512a2940bf955520c2316f08942ea8d80c0
 
 test-js: verify-player
 	@echo "Running JavaScript tests..."
