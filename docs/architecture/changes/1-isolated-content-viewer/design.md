@@ -61,6 +61,11 @@ Both views use the same host bundle to track the module's sandboxed package fram
 fullscreen button targets its own wrapper, including the iframe and separate player.
 The player supplies an error link if needed.
 
+The [Playground blueprint](../../../preview-serving-contract.md#omeka-s-playground)
+selects the Drive package reader for the browser-hosted PHP runtime. The host checks
+the media path and supplies the original file to that reader. Both frames keep the
+same sandbox. A save refreshes the local copy and its detached link.
+
 ## Content proxy impact
 
 `ContentController` checks canonical file containment, reads at most 8 KiB for the HTML insertion

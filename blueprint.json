@@ -67,6 +67,9 @@
     }
   ],
   "x-playground": {
+    "phpConstants": {
+      "EXELEARNING_PLAYGROUND": true
+    },
     "debug": {
       "enabled": true
     },

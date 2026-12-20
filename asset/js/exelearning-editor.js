@@ -401,11 +401,14 @@
                     if (el.tagName === 'A') {
                         path = path.replace(/\/content\/([a-f0-9]{40})\/index\.html/, '/viewer/$1');
                     }
-                    if (el.getAttribute('data-exe-content-path').endsWith('?exe-teacher=1')) {
-                        path += '?exe-teacher=1';
-                    }
+                    var query = el.getAttribute('data-exe-content-path').split('?')[1];
+                    if (query) path += '?' + query;
                     el.setAttribute('data-exe-content-path', path);
-                    el[el.tagName === 'IFRAME' ? 'src' : 'href'] = base + path;
+                    if (el.dataset?.exePlayground) {
+                        el.dispatchEvent(new Event('exelearning-reload'));
+                    } else {
+                        el[el.tagName === 'IFRAME' ? 'src' : 'href'] = base + path;
+                    }
                 });
             }
             // Always close the modal after a successful save — avoid

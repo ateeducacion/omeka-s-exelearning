@@ -336,6 +336,26 @@ test('waits for DOMContentLoaded when the document is still loading', () => {
     assert.equal(editor.hasUnsavedChanges, true);
 });
 
+test('Playground reloads locally after saving and keeps the detached media ID', () => {
+    const { env, editor } = setup({
+        html: '<div class="exelearning-viewer" data-media-id="1">'
+            + '<iframe data-exe-playground="1" data-exe-content-path="/old?exe-teacher=1"></iframe>'
+            + '<a data-exe-content-path="/old?exe-teacher=1&media_id=1">open</a></div>',
+    });
+    env.context.Event = class { constructor(type) { this.type = type; } };
+    const frame = env.document.querySelector('iframe');
+    let reloads = 0;
+    frame.addEventListener('exelearning-reload', () => reloads++);
+    const hash = 'b'.repeat(40);
+    message(env, open(env, editor), {
+        type: 'exelearning-save-complete', contentPath: '/exelearning/content/' + hash + '/index.html',
+    });
+    assert.equal(reloads, 1);
+    assert.equal(frame.src, '');
+    assert.equal(frame.dataset.exeContentPath, '/exelearning/content/' + hash + '/index.html?exe-teacher=1');
+    assert.equal(env.document.querySelector('a').href, ORIGIN + '/exelearning/viewer/' + hash + '?exe-teacher=1&media_id=1');
+});
+
 test('saving refreshes every copy and preserves each detached link and teacher flag', () => {
     const { env, editor } = setup({
         html: '<div class="exelearning-viewer" data-media-id="1">'

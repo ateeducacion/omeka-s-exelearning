@@ -41,6 +41,10 @@
         window.exelearningViewerReady = true;
         window.exeExternalMediaHost?.observe('.exelearning-player iframe.exelearning-iframe[sandbox]');
 
+        if (document.querySelector('iframe[data-exe-playground]')) {
+            import('./playground-reader.js');
+        }
+
         document.addEventListener('click', toggleFullscreen);
         ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange']
             .forEach(function(name) {

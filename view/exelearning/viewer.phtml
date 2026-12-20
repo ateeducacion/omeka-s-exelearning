@@ -17,7 +17,13 @@ $src = '../content/' . $hash . '/index.html' . ($teacher ? '?exe-teacher=1' : ''
 <body class="exelearning-detached">
     <div class="exelearning-player">
         <iframe class="exelearning-iframe" title="eXeLearning" sandbox="<?= ElpFileService::SANDBOX ?>"
-            src="<?= $this->escapeHtmlAttr($src) ?>" referrerpolicy="no-referrer" allowfullscreen></iframe>
+            <?php if (defined('EXELEARNING_PLAYGROUND') && EXELEARNING_PLAYGROUND): ?>
+            data-exe-playground data-exe-error="<?= $this->escapeHtmlAttr($this->translate('Error loading project')) ?>"
+            data-exe-content-path="<?= $this->escapeHtmlAttr($src) ?>"
+            <?php else: ?>
+            src="<?= $this->escapeHtmlAttr($src) ?>"
+            <?php endif; ?>
+            referrerpolicy="no-referrer" allowfullscreen></iframe>
     </div>
 </body>
 </html>

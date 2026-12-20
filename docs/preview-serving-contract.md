@@ -6,7 +6,7 @@
 medium private restricts its metadata. The content and viewer routes still
 accept the package hash. Keep confidential material out of these packages.
 
-Open a media item in Omeka or use `/exelearning/viewer/{hash}` for a separate tab. Both contain an
+On a server, open a media item in Omeka or use `/exelearning/viewer/{hash}` for a separate tab. Both contain an
 iframe at `/exelearning/content/{hash}/index.html`. The two frames and the HTML response use the same
 sandbox tokens. Author and theme scripts run without a permission prompt. Even a direct navigation to
 the HTML has an opaque origin. The direct URL has no parent to play an external video.
@@ -24,6 +24,25 @@ request for a provider iframe. Author code can still contact other sites, for ex
 images and media. Check the providers and scripts used by your courses before deployment.
 An opaque origin prevents access to the surrounding page and its storage. The child supplies
 temporary storage for iDevices. Reloading can lose progress.
+
+## Omeka S Playground
+
+The [blueprint](../blueprint.json) sets
+`x-playground.phpConstants.EXELEARNING_PLAYGROUND` to `true`. Keep this flag
+when adapting the demo. In Playground, the service worker serves a virtual
+Omeka installation. A navigation from the opaque frame can reach GitHub Pages
+instead and return its 404 page.
+
+Only in this mode, the trusted page reads the media metadata and original ELPX
+from the same origin. The detached link includes `media_id` so it can resolve
+the same package. The returned content path must match the requested hash.
+The Drive reader delivers each page to the existing sandbox. The demo requires
+access to the original and holds the package in memory. Server installations
+continue to stream files, including video ranges, through the content controller.
+
+To verify a change, open a **fresh** instance using the preview link on the PR.
+Open `really-simple-test-project.elpx`, advance from Page 1 to Page 1 - 1
+in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
@@ -118,3 +137,13 @@ diff -r public/app/common/exe_external_media/dist "$MODULE/asset/js/exe_external
 The adapter uses player `1.2.0-rc.2`, protocol 1, with `inline-slot-v1` and `viewer-lifecycle-v1`.
 The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `make test-js`
 in the module to verify the pinned build hash and run the integration tests.
+
+To reproduce the Playground reader, use
+[Google Drive cb102f7](https://github.com/ateeducacion/gdrive-exelearning/tree/cb102f7aa4b3b24e6a5bf363272a56f7499206da).
+Run these commands in that checkout. The build includes the fflate license.
+
+```sh
+npm ci
+npm run build:reader
+cmp dist/reader/package-reader.js "$MODULE/asset/js/package-reader.js"
+```

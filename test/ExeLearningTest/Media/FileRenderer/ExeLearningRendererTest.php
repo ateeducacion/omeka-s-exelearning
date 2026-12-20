@@ -784,9 +784,25 @@ class ExeLearningRendererTest extends TestCase
         $this->assertStringNotContainsString('allow-same-origin', $result);
         $this->assertStringNotContainsString('allow-popups', $result);
         $this->assertStringContainsString('data-exe-content-path="/exelearning/viewer/' . $hash . '"', $result);
+        $this->assertStringNotContainsString('data-exe-playground=', $result);
         $this->assertStringContainsString('<div class="exelearning-player"><iframe ', $result);
         $this->assertContains('/modules/ExeLearning/js/exe_external_media/exe-external-media-host.min.js', $view->headScript()->files);
         $this->assertStringContainsString('referrerpolicy="no-referrer"', $result);
+    }
+
+    /** @runInSeparateProcess */
+    public function testPlaygroundUsesAnOpaqueLocalReaderAndKeepsTheMediaIdForTheDetachedTab(): void
+    {
+        $json = file_get_contents(dirname(__DIR__, 4) . '/blueprint.json');
+        $blueprint = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        define('EXELEARNING_PLAYGROUND', $blueprint['x-playground']['phpConstants']['EXELEARNING_PLAYGROUND']);
+        $renderer = new ExeLearningRenderer($this->previewingService(), $this->createMockRequest());
+        $result = $renderer->render(new \Laminas\View\Renderer\PhpRenderer(), $this->elpxMedia());
+
+        $this->assertStringContainsString('data-exe-playground="42"', $result);
+        $this->assertStringContainsString('/exelearning/viewer/' . self::PREVIEW_HASH . '?media_id=42', $result);
+        $this->assertStringContainsString('sandbox="' . ElpFileService::SANDBOX . '"', $result);
+        $this->assertStringNotContainsString('allow-same-origin', $result);
     }
 
     public function testRenderIncludesDownloadButton(): void
