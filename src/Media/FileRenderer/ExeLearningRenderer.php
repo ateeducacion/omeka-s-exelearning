@@ -77,8 +77,12 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $contentPath = $this->buildContentPath($hash, $media);
         $viewerPath = $this->buildContentPath($hash, $media, true);
         $playground = defined('EXELEARNING_PLAYGROUND') && EXELEARNING_PLAYGROUND;
+        $playgroundAttrs = '';
         if ($playground) {
-            $viewerPath .= (str_contains($viewerPath, '?') ? '&' : '?') . 'media_id=' . (int) $media->id();
+            $mediaId = (int) $media->id();
+            $viewerPath .= (str_contains($viewerPath, '?') ? '&' : '?') . 'media_id=' . $mediaId;
+            $playgroundAttrs = 'data-exe-playground="' . $mediaId . '" ';
+            $playgroundAttrs .= 'data-exe-error="' . $view->escapeHtmlAttr($view->translate('Error loading project')) . '" ';
         }
 
         // Load assets. The toolbar icons come from Omeka's own icon font, which
@@ -146,11 +150,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
 
         // Fullscreen must include the trusted player positioned beside the sandboxed iframe.
         $html .= '<div class="exelearning-player">';
-        $html .= '<iframe ';
-        if ($playground) {
-            $html .= 'data-exe-playground="' . (int) $media->id() . '" ';
-            $html .= 'data-exe-error="' . $view->escapeHtmlAttr($view->translate('Error loading project')) . '" ';
-        }
+        $html .= '<iframe ' . $playgroundAttrs;
         $html .= 'title="' . $view->escapeHtmlAttr($media->displayTitle()) . '" ';
         $html .= 'data-exe-content-path="' . $view->escapeHtmlAttr($contentPath) . '" ';
         $html .= 'class="exelearning-iframe" ';
