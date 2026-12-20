@@ -217,7 +217,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         // button works wherever the media is rendered: the admin media page, a
         // public item or media page, or a site page block.
         $view->headLink()->appendStylesheet($view->assetUrl('css/exelearning-editor.css', 'ExeLearning'));
-        $view->headScript()->appendFile($view->assetUrl('js/exelearning-editor.js', 'ExeLearning'));
+        $view->headScript()->appendFile($view->assetUrl('js/exelearning-editor.js', 'ExeLearning'), 'module');
 
         $html = '<button type="button" class="button exelearning-edit-btn" ';
         $html .= 'onclick="ExeLearningEditor.open(' . (int) $media->id();
@@ -240,6 +240,8 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             'saving' => $view->translate('Saving...'),
             'saveButton' => $view->translate('Save to Omeka'),
             'errorLoading' => $view->translate('Error loading project'),
+            'saved' => $view->translate('Saved successfully'),
+            'error' => $view->translate('Error'),
             'savingWait' => $view->translate('Please wait while the file is being saved.'),
             'unsavedChanges' => $view->translate('You have unsaved changes. Are you sure you want to close?'),
             'close' => $view->translate('Close'),

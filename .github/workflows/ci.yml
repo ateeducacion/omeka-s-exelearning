@@ -164,16 +164,14 @@ jobs:
       - name: Run JavaScript tests
         run: make test-js
 
-      - name: Check out the Playground reader source
+      - name: Check out the reviewed editor modules
         uses: actions/checkout@v7
         with:
-          repository: ateeducacion/gdrive-exelearning
-          ref: c1b420f8274e06f67b6c926ec27c4a7272445f30
-          path: .cache/reader-source
+          repository: ateeducacion/exelearning
+          ref: e277695be7e211461986433b7715dae3c0b47a7d
+          path: .cache/editor-source
           persist-credentials: false
+          sparse-checkout: public/app/embedding
 
-      - name: Rebuild and compare the Playground reader
-        run: |
-          npm --prefix .cache/reader-source ci --ignore-scripts
-          npm --prefix .cache/reader-source run build:reader
-          make verify-reader DRIVE_DIR=.cache/reader-source
+      - name: Verify the editor client and Playground reader
+        run: make verify-reader EDITOR_SOURCE_DIR=.cache/editor-source

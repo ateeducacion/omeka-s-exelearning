@@ -36,7 +36,7 @@ instead and return its 404 page.
 Only in this mode, the trusted page reads the media metadata and original ELPX
 from the same origin. The detached link includes `media_id` so it can resolve
 the same package. The returned content path must match the requested hash.
-The Drive reader delivers each page to the existing sandbox. The demo requires
+The standalone eXeLearning reader delivers each page to the existing sandbox. The demo requires
 access to the original and holds the package in memory. Server installations
 continue to stream files, including video ranges, through the content controller.
 
@@ -46,7 +46,7 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [0ba2f7d17](https://github.com/ateeducacion/exelearning/commit/0ba2f7d17b54515d81197c07683b9a7d1b3cd59e)
+The editor is a trusted application. Use eXeLearning [e277695be](https://github.com/ateeducacion/exelearning/commit/e277695be7e211461986433b7715dae3c0b47a7d)
 or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
 Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
@@ -139,18 +139,16 @@ The adapter uses player `1.2.0-rc.2`, protocol 1, with `inline-slot-v1` and `vie
 The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `make test-js`
 in the module to verify the pinned build hash and run the integration tests.
 
-To reproduce the Playground reader, use
-[Google Drive c1b420f82](https://github.com/ateeducacion/gdrive-exelearning/tree/c1b420f8274e06f67b6c926ec27c4a7272445f30).
-With `DRIVE_DIR` set to the absolute path of that checkout, run these
-commands from the module. CI repeats this comparison separately from
-player verification. The build includes the fflate license.
+The editor client and optional Playground reader come from
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/e277695be7e211461986433b7715dae3c0b47a7d/public/app/embedding).
+Run `make verify-reader EDITOR_SOURCE_DIR=../exelearning` with that checkout.
+Update both files and the CI reference together. The reader includes the
+fflate license. Only Playground loads it. Server installations continue
+to serve assets through the controller.
 
-```sh
-npm --prefix "$DRIVE_DIR" ci --ignore-scripts
-npm --prefix "$DRIVE_DIR" run build:reader
-make verify-reader DRIVE_DIR="$DRIVE_DIR"
-```
-
-Update the reader and the CI source revision together. Only Playground
-loads this file. Server installations continue to serve assets through
-the controller.
+The editor confirms the initial import before Omeka enables saving. The
+host requests the current ELPX through `REQUEST_SAVE`, sends the binary
+body to Omeka and acknowledges a successful write with `CONFIRM_SAVE`.
+A rejected write leaves the editor open. A confirmed save closes it only
+if the exported revision is still current. The module needs no direct
+access to the editor's document or asset managers.

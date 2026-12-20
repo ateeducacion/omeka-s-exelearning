@@ -73,7 +73,7 @@ worker setup and cleanup during editing and anonymous export. The module leaves 
 browser's service worker API intact.
 
 In Omeka S Playground the PHP service worker cannot serve an opaque iframe navigation
-reliably. Only the demo blueprint opts into the shared Drive reader. The trusted page
+reliably. Only the demo blueprint opts into the eXeLearning package reader. The trusted page
 loads the original ELPX and delivers pages to the sandbox. This costs memory proportional
 to the package size. Server deployments keep URL-based delivery and byte ranges.
 

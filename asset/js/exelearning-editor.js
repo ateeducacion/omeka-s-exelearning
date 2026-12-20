@@ -3,12 +3,15 @@
  *
  * Opens the editor page in a fullscreen modal for editing .elpx files.
  */
+import { EmbeddingClient } from './EmbeddingClient.js';
+
 (function() {
-    'use strict';
 
     var ExeLearningEditor = {
         modal: null,
         iframe: null,
+        client: null,
+        saveConfig: null,
         saveBtn: null,
         closeBtn: null,
         loadingModal: null,
@@ -91,7 +94,6 @@
         bindEvents: function() {
             var self = this;
 
-            window.addEventListener('message', function(event) { self.handleMessage(event); });
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape' && self.isOpen) {
                     self.close();
@@ -116,19 +118,48 @@
                 '<span class="o-icon-upload" aria-hidden="true"></span> ' + label;
         },
 
-        /**
-         * Request save from the iframe.
-         */
-        requestSave: function() {
-            if (this.isSaving || !this.iframe || this.saveBtn.disabled) {
-                return;
-            }
+        async requestSave() {
+            const client = this.client;
+            const config = this.saveConfig;
+            if (this.isSaving || !client || !config || this.saveBtn.disabled) return;
 
-            var iframeWindow = this.iframe.contentWindow;
-            if (iframeWindow) {
-                // The editor is served same-origin; never broadcast to
-                // whatever origin the iframe may have navigated to.
-                iframeWindow.postMessage({ type: 'exelearning-request-save' }, window.location.origin);
+            this.setSavingState(true);
+            let phase = 'export';
+            try {
+                const project = await client.requestSave();
+                if (client !== this.client) return;
+                // PHP-WASM may not populate $_FILES for multipart uploads.
+                phase = 'write';
+                const response = await fetch(config.saveEndpoint, {
+                    method: 'POST',
+                    mode: 'same-origin',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': config.csrfToken },
+                    body: project.bytes,
+                });
+                const result = await response.json();
+                if (client !== this.client) return;
+                if (!response.ok || result?.success !== true) {
+                    this.hasUnsavedChanges = true;
+                    this.setSavingState(false);
+                    this.showLoadingError(result?.message || 'Save failed');
+                    return;
+                }
+                phase = 'confirm';
+                this.onSaveComplete(result);
+                const clean = await project.confirm();
+                if (client !== this.client) return;
+                this.hasUnsavedChanges = !clean;
+                this.setSavingState(false);
+                if (clean) this.close();
+            } catch (error) {
+                if (client !== this.client) return;
+                this.hasUnsavedChanges = true;
+                this.setSavingState(false);
+                const i18n = window.exelearningEditorI18n || {};
+                if (phase === 'confirm') this.showLoadingError(i18n.saved || 'Saved successfully');
+                else if (phase === 'write') this.showLoadingError(i18n.error || 'Error');
+                else this.showLoadingError(error.message);
             }
         },
 
@@ -239,12 +270,13 @@
          * @param {number} mediaId The media ID.
          * @param {string} editorUrl The editor URL.
          */
-        open: function(mediaId, editorUrl) {
+        async open(mediaId, editorUrl) {
             if (!mediaId || !editorUrl) {
                 console.error('ExeLearningEditor: Missing mediaId or editorUrl');
                 return;
             }
 
+            if (this.isOpen) return;
             this.currentMediaId = mediaId;
             this.hasUnsavedChanges = false;
             this.ensureModal();
@@ -260,14 +292,22 @@
 
             this.modal.style.display = 'flex';
             this.isOpen = true;
+            this.saveBtn.disabled = true;
+            const client = new EmbeddingClient(this.iframe);
+            this.client = client;
+            client.onMessage(data => this.handleMessage(data));
+            const loading = client.ready('DOCUMENT_LOADED');
             this.iframe.src = editorUrl;
             document.body.classList.add('exelearning-editor-open');
 
-            // Start save button as disabled until document loads
-            if (this.saveBtn) {
-                this.saveBtn.disabled = true;
-                this.updateSaveButtonContent(false);
+            const data = await loading.catch(() => null);
+            if (client !== this.client) return;
+            if (data?.projectImported !== true || !this.saveConfig) {
+                this.showLoadingError(window.exelearningEditorI18n?.errorLoading || 'Error loading project');
+                return;
             }
+            this.saveBtn.disabled = false;
+            this.hasUnsavedChanges = data.isDirty === true;
         },
 
         /**
@@ -288,7 +328,11 @@
                 }
             }
 
-            // Destroy the iframe to prevent beforeunload dialog
+            this.client.destroy();
+            this.client = null;
+            this.saveConfig = null;
+            this.setSavingState(false);
+            this.removeLoadingModal();
             this.destroyIframe();
 
             // Hide modal
@@ -305,70 +349,29 @@
             this.currentMediaId = null;
         },
 
-        /**
-         * Handle messages from iframe.
-         *
-         * @param {MessageEvent} event The message event.
-         */
-        handleMessage: function(event) {
-            // Only trust messages coming from our own editor iframe at our own
-            // origin. The editor is embedded same-origin; rejecting everything
-            // else stops the sandboxed preview (or any other frame) from
-            // spoofing save-complete/close and silently discarding edits.
-            if (event.origin !== window.location.origin) {
-                return;
-            }
-            if (!this.iframe || event.source !== this.iframe.contentWindow) {
-                return;
-            }
-
-            var data = event.data;
-
-            if (!data || !data.type) {
-                return;
-            }
-
+        // EmbeddingClient verifies both the active frame and its exact origin.
+        handleMessage: function(data) {
             switch (data.type) {
+                case 'omeka-save-config':
+                    if (!this.saveConfig && data.mediaId === this.currentMediaId && data.csrfToken &&
+                        typeof data.saveEndpoint === 'string' &&
+                        data.saveEndpoint.startsWith(window.location.origin + '/') &&
+                        data.saveEndpoint.endsWith('/api/exelearning/save/' + this.currentMediaId)) {
+                        this.saveConfig = data;
+                    }
+                    break;
                 case 'EXELEARNING_READY':
                     this.saveBtn.disabled = true;
-                    event.source.postMessage({ type: 'CONFIGURE', data: {} }, window.location.origin);
+                    this.client.configure({});
                     break;
-
-                case 'exelearning-save-start':
-                    this.setSavingState(true);
+                case 'REQUEST_SAVE':
+                    this.requestSave();
                     break;
-
-                case 'exelearning-save-complete':
-                    this.setSavingState(false);
-                    this.hasUnsavedChanges = false;
-                    this.onSaveComplete(data);
-                    break;
-
-                case 'exelearning-save-error':
-                    this.setSavingState(false);
-                    this.showLoadingError(data.message || 'Save failed');
-                    console.error('ExeLearningEditor: Save failed -', data.message || 'Unknown error');
-                    break;
-
                 case 'exelearning-close':
                     this.close();
                     break;
-
-                case 'DOCUMENT_LOAD_ERROR':
-                case 'DOCUMENT_LOADED':
-                    if (data.type === 'DOCUMENT_LOAD_ERROR' || data.projectImported !== true) {
-                        this.saveBtn.disabled = true;
-                        this.showLoadingError(window.exelearningEditorI18n?.errorLoading || 'Error loading project');
-                        break;
-                    }
-                    this.saveBtn.disabled = this.isSaving;
-                    this.hasUnsavedChanges = !!data.isDirty;
-                    break;
-
                 case 'EXELEARNING_EVENT':
-                    if (data.event === 'PROJECT_DIRTY') {
-                        this.hasUnsavedChanges = true;
-                    }
+                    if (data.event === 'PROJECT_DIRTY') this.hasUnsavedChanges = true;
                     break;
             }
         },
@@ -418,9 +421,6 @@
                     }
                 });
             }
-            // Always close the modal after a successful save — avoid
-            // window.location.reload() which 404s in PHP-WASM playground.
-            this.close();
         }
     };
 
