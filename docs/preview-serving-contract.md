@@ -46,8 +46,9 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [ece9fd3d4](https://github.com/ateeducacion/exelearning/commit/ece9fd3d4eb606e1705ad79b9c789fde6494951c)
-or a release containing those changes to test this branch.
+The editor is a trusted application. Use eXeLearning [0ba2f7d17](https://github.com/ateeducacion/exelearning/commit/0ba2f7d17b54515d81197c07683b9a7d1b3cd59e)
+or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
+Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
 `DOCUMENT_LOADED` with `projectImported: true` before saving or exporting.
 The editor keeps its interactive theme policy. Only the background export frame
