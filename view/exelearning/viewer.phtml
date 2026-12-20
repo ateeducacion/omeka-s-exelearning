@@ -18,7 +18,7 @@ $src = '../content/' . $hash . '/index.html' . ($teacher ? '?exe-teacher=1' : ''
     <div class="exelearning-player">
         <iframe class="exelearning-iframe" title="eXeLearning" sandbox="<?= ElpFileService::SANDBOX ?>"
             <?php if (defined('EXELEARNING_PLAYGROUND') && EXELEARNING_PLAYGROUND): ?>
-            data-exe-playground data-exe-error="<?= $this->escapeHtmlAttr($this->translate('Error loading project')) ?>"
+            data-exe-playground data-exe-error="<?= $this->escapeHtmlAttr($this->translate('Error loading project. Try again.')) ?>"
             data-exe-content-path="<?= $this->escapeHtmlAttr($src) ?>"
             <?php else: ?>
             src="<?= $this->escapeHtmlAttr($src) ?>"

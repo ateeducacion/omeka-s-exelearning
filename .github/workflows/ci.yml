@@ -59,7 +59,7 @@ jobs:
       # === CACHING ===
       - name: Get Composer cache directory
         id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer dependencies
         uses: actions/cache@v6
@@ -70,6 +70,17 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+
+      - name: Check out the reviewed Content Delivery source
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning-content-delivery
+          ref: bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f
+          persist-credentials: false
+          path: vendor/content-delivery-source
+
+      - name: Verify the embedded PHP helper and license
+        run: php vendor/content-delivery-source/tools/embed.php ExeLearningOmeka lib/content-delivery --check
 
       - name: Install gettext
         run: sudo apt-get install -y gettext
@@ -98,16 +109,18 @@ jobs:
       - name: Add coverage to job summary
         if: always() && matrix.php-version == '8.3'
         run: |
-          echo "## 📊 Code Coverage" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f artifacts/coverage/coverage.txt ]; then
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            grep -E "^\s*(Classes|Methods|Lines):" artifacts/coverage/coverage.txt >> $GITHUB_STEP_SUMMARY \
-              || echo "No coverage data" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Coverage report not generated" >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## 📊 Code Coverage"
+            echo ""
+            if [ -f artifacts/coverage/coverage.txt ]; then
+              echo '```'
+              grep -E "^\s*(Classes|Methods|Lines):" artifacts/coverage/coverage.txt \
+                || echo "No coverage data"
+              echo '```'
+            else
+              echo "⚠️ Coverage report not generated"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # === COVERAGE PUBLISHING ===
       # OIDC, not a token: no CODECOV_TOKEN secret is configured, and uploads
@@ -150,3 +163,17 @@ jobs:
 
       - name: Run JavaScript tests
         run: make test-js
+
+      - name: Check out the Playground reader source
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/gdrive-exelearning
+          ref: c1b420f8274e06f67b6c926ec27c4a7272445f30
+          path: .cache/reader-source
+          persist-credentials: false
+
+      - name: Rebuild and compare the Playground reader
+        run: |
+          npm --prefix .cache/reader-source ci --ignore-scripts
+          npm --prefix .cache/reader-source run build:reader
+          make verify-reader DRIVE_DIR=.cache/reader-source

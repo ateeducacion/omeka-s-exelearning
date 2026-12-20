@@ -114,7 +114,7 @@ Confirm the site path and ownership first. Keep the published `files/exelearning
 ## Reproducing the shared files
 
 Set `MODULE` to an absolute path to this module. From
-[Content Delivery fe26b9c87](https://github.com/ateeducacion/exelearning-content-delivery/tree/fe26b9c877174f7b351dd2832fe88b8a2aec1687)
+[Content Delivery bbf35dbbe](https://github.com/ateeducacion/exelearning-content-delivery/tree/bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f)
 run
 
 ```sh
@@ -139,11 +139,17 @@ The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `ma
 in the module to verify the pinned build hash and run the integration tests.
 
 To reproduce the Playground reader, use
-[Google Drive 2b4517c](https://github.com/ateeducacion/gdrive-exelearning/tree/2b4517cce9cd512fcc31ce9be088fa8f48c1f8e4).
-Run these commands in that checkout. The build includes the fflate license.
+[Google Drive c1b420f82](https://github.com/ateeducacion/gdrive-exelearning/tree/c1b420f8274e06f67b6c926ec27c4a7272445f30).
+With `DRIVE_DIR` set to the absolute path of that checkout, run these
+commands from the module. CI repeats this comparison separately from
+player verification. The build includes the fflate license.
 
 ```sh
-npm ci
-npm run build:reader
-cmp dist/reader/package-reader.js "$MODULE/asset/js/package-reader.js"
+npm --prefix "$DRIVE_DIR" ci --ignore-scripts
+npm --prefix "$DRIVE_DIR" run build:reader
+make verify-reader DRIVE_DIR="$DRIVE_DIR"
 ```
+
+Update the reader and the CI source revision together. Only Playground
+loads this file. Server installations continue to serve assets through
+the controller.

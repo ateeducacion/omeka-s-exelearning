@@ -22,7 +22,7 @@ endif
 
 .PHONY: help check-docker check-bun up upd down pull build lint fix shell clean seed \
         fetch-editor-source build-editor build-editor-no-update clean-editor \
-        verify-player check-editor package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
+        verify-player verify-reader check-editor package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
         architecture-records architecture-check
 
 # ============================================================================
@@ -211,6 +211,11 @@ test:
 
 verify-player:
 	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash 377612d79bf16eadbd626b6058e86512a2940bf955520c2316f08942ea8d80c0
+
+DRIVE_DIR ?= ../gdrive-exelearning
+
+verify-reader:
+	@cmp "$(DRIVE_DIR)/dist/reader/package-reader.js" asset/js/package-reader.js
 
 test-js: verify-player
 	@echo "Running JavaScript tests..."
@@ -405,6 +410,7 @@ help:
 	@echo "  lint                   - Run PHP linter (PHP_CodeSniffer) + architecture-check"
 	@echo "  fix                    - Automatically fix PHP code style issues"
 	@echo "  test                   - Run unit tests with PHPUnit"
+	@echo "  verify-reader          - Compare the Playground module with the build in DRIVE_DIR"
 	@echo "  test-js                - Run the JavaScript tests with the Node.js test runner"
 	@echo "  test-coverage          - Run tests with coverage report (requires xdebug/pcov)"
 	@echo "  architecture-records   - Print the ADR and change indexes"

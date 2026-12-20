@@ -82,7 +82,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             $mediaId = (int) $media->id();
             $viewerPath .= (str_contains($viewerPath, '?') ? '&' : '?') . 'media_id=' . $mediaId;
             $playgroundAttrs = 'data-exe-playground="' . $mediaId . '" ';
-            $playgroundAttrs .= 'data-exe-error="' . $view->escapeHtmlAttr($view->translate('Error loading project')) . '" ';
+            $playgroundAttrs .= 'data-exe-error="' . $view->escapeHtmlAttr($view->translate('Error loading project. Try again.')) . '" ';
         }
 
         // Load assets. The toolbar icons come from Omeka's own icon font, which

@@ -83,7 +83,9 @@
             } else {
                 throw new Error('No exporter available');
             }
-
+            if (!blob.size) {
+                throw new Error('Empty export');
+            }
 
             // Use raw binary body — this works in both standard PHP and php-wasm
             // (where multipart/FormData file uploads may not populate $_FILES).

@@ -240,6 +240,11 @@ msgstr "Descargando archivo..."
 msgid "Importing content..."
 msgstr "Importando contenido..."
 
+#: view/exelearning/viewer.phtml:21
+#: src/Media/FileRenderer/ExeLearningRenderer.php:85
+msgid "Error loading project. Try again."
+msgstr "Error al cargar el proyecto. Inténtalo de nuevo."
+
 #: src/Controller/EditorController.php:118
 #: src/Controller/EditorController.php:262
 msgid "Error loading project"

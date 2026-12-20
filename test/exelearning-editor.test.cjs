@@ -117,6 +117,8 @@ test('save-start enters the saving state and shows the loading modal', () => {
     message(env, source, { type: 'exelearning-save-start' });
 
     assert.equal(editor.isSaving, true);
+    assert.equal(editor.iframe.inert, true);
+    assert.equal(env.document.activeElement, editor.loadingModal);
     assert.equal(editor.saveBtn.disabled, true);
     assert.match(editor.saveBtn.innerHTML, /Saving\.\.\./);
     assert.equal(editor.loadingModal.classList.contains('is-visible'), true);
@@ -195,6 +197,8 @@ test('save-error leaves saving state and shows the error in the loading modal', 
     message(env, source, { type: 'exelearning-save-start' });
 
     message(env, source, { type: 'exelearning-save-error', message: 'disk full' });
+    assert.equal(editor.iframe.inert, false);
+    assert.equal(env.document.activeElement, editor.loadingModal.querySelector('button'));
 
     assert.equal(editor.isSaving, false);
     assert.equal(editor.saveBtn.disabled, false);

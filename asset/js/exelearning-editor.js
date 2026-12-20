@@ -147,6 +147,8 @@
             var div = document.createElement('div');
             div.className = 'exelearning-loading-modal';
             div.id = 'exelearning-loading-modal';
+            div.tabIndex = -1;
+            div.setAttribute('role', 'status');
             div.innerHTML =
                 '<div class="exelearning-loading-modal__content">' +
                     '<div class="exelearning-loading-modal__spinner"></div>' +
@@ -173,6 +175,7 @@
             this.createLoadingModal();
             this.loadingModal.classList.remove('is-error');
             this.loadingModal.classList.add('is-visible');
+            this.loadingModal.focus();
         },
 
         /**
@@ -206,6 +209,7 @@
             if (errorText) {
                 errorText.textContent = message;
             }
+            this.loadingModal.querySelector('.exelearning-loading-modal__close').focus();
         },
 
         /**
@@ -215,6 +219,9 @@
          */
         setSavingState: function(saving) {
             this.isSaving = saving;
+            if (this.iframe) {
+                this.iframe.inert = saving;
+            }
             if (this.saveBtn) {
                 this.saveBtn.disabled = saving;
                 this.updateSaveButtonContent(saving);

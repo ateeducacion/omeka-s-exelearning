@@ -190,6 +190,18 @@ test('export-only frames do not install save handlers or announce a fake documen
     assert.deepEqual(messages, []);
 });
 
+test('an empty export never starts an upload', async () => {
+    const { env, messages } = await boot({
+        app: { project: { _yjsBridge: makeYjs() } },
+        sharedExporters: { quickExport: async () => ({ success: true, data: new Uint8Array() }) },
+    });
+    const upload = spy();
+    env.setFetch(upload);
+    await env.window.omekaExeBridge.save();
+    assert.equal(upload.calls.length, 0);
+    assert.deepEqual(types(messages), ['exelearning-save-start', 'exelearning-save-error']);
+});
+
 test('a second save waits for the current upload and a failed response allows a retry', async () => {
     const { env, messages } = await boot({
         app: { project: { _yjsBridge: makeYjs() } },
