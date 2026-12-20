@@ -139,7 +139,7 @@ The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `ma
 in the module to verify the pinned build hash and run the integration tests.
 
 To reproduce the Playground reader, use
-[Google Drive cb102f7](https://github.com/ateeducacion/gdrive-exelearning/tree/cb102f7aa4b3b24e6a5bf363272a56f7499206da).
+[Google Drive 2b4517c](https://github.com/ateeducacion/gdrive-exelearning/tree/2b4517cce9cd512fcc31ce9be088fa8f48c1f8e4).
 Run these commands in that checkout. The build includes the fflate license.
 
 ```sh
