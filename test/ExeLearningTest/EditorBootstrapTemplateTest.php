@@ -22,6 +22,8 @@ class EditorBootstrapTemplateTest extends TestCase
 
         // The paired editor checks this flag before its standalone PWA code runs.
         $this->assertStringContainsString('window.__EXE_EMBEDDING_CONFIG__ = {', $template);
+        $this->assertStringContainsString('initialProjectUrl: window.__OMEKA_EXE_CONFIG__.elpUrl', $template);
+        $this->assertStringContainsString('usePackageTheme: window.__OMEKA_EXE_CONFIG__.exportOnly === true', $template);
         $this->assertStringContainsString("str_replace('</head>', " . '$configScript', $template);
     }
 

@@ -120,7 +120,7 @@
          * Request save from the iframe.
          */
         requestSave: function() {
-            if (this.isSaving || !this.iframe) {
+            if (this.isSaving || !this.iframe || this.saveBtn.disabled) {
                 return;
             }
 
@@ -201,7 +201,7 @@
          */
         showLoadingError: function(message) {
             this.createLoadingModal();
-            this.loadingModal.classList.add('is-error');
+            this.loadingModal.classList.add('is-error', 'is-visible');
             var errorText = this.loadingModal.querySelector('.exelearning-loading-modal__error-text');
             if (errorText) {
                 errorText.textContent = message;
@@ -322,9 +322,9 @@
             }
 
             switch (data.type) {
-                case 'exelearning-bridge-ready':
-                    // Bridge is ready
-                    console.log('ExeLearningEditor: Bridge ready');
+                case 'EXELEARNING_READY':
+                    this.saveBtn.disabled = true;
+                    event.source.postMessage({ type: 'CONFIGURE', data: {} }, window.location.origin);
                     break;
 
                 case 'exelearning-save-start':
@@ -347,15 +347,21 @@
                     this.close();
                     break;
 
+                case 'DOCUMENT_LOAD_ERROR':
                 case 'DOCUMENT_LOADED':
-                    if (!this.isSaving && this.saveBtn) {
-                        this.saveBtn.disabled = false;
+                    if (data.type === 'DOCUMENT_LOAD_ERROR' || data.projectImported !== true) {
+                        this.saveBtn.disabled = true;
+                        this.showLoadingError(window.exelearningEditorI18n?.errorLoading || 'Error loading project');
+                        break;
                     }
-                    this.hasUnsavedChanges = false;
+                    this.saveBtn.disabled = this.isSaving;
+                    this.hasUnsavedChanges = !!data.isDirty;
                     break;
 
-                case 'DOCUMENT_CHANGED':
-                    this.hasUnsavedChanges = true;
+                case 'EXELEARNING_EVENT':
+                    if (data.event === 'PROJECT_DIRTY') {
+                        this.hasUnsavedChanges = true;
+                    }
                     break;
             }
         },

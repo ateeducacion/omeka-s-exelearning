@@ -230,6 +230,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             'title' => $view->translate('Edit eXeLearning File'),
             'saving' => $view->translate('Saving...'),
             'saveButton' => $view->translate('Save to Omeka'),
+            'errorLoading' => $view->translate('Error loading project'),
             'savingWait' => $view->translate('Please wait while the file is being saved.'),
             'unsavedChanges' => $view->translate('You have unsaved changes. Are you sure you want to close?'),
             'close' => $view->translate('Close'),

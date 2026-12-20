@@ -118,11 +118,9 @@
             if (event.source !== state.el.contentWindow) return;
             if (event.origin !== window.location.origin) return;
             var data = event.data || {};
-            // Only the bridge's own signal is safe: it is posted right before
-            // the bridge starts listening for OMEKA_REQUEST_EXPORT. The editor
-            // emits DOCUMENT_LOADED earlier, while the .elpx is still
-            // importing, and an export requested then is dropped.
-            if (data.type === 'exelearning-bridge-ready') {
+            if (data.type === 'DOCUMENT_LOAD_ERROR' || (data.type === 'DOCUMENT_LOADED' && data.projectImported !== true)) {
+                settleIframe(state, false, new Error('Project import failed'));
+            } else if (data.type === 'DOCUMENT_LOADED') {
                 settleIframe(state, true);
             }
         };
@@ -133,14 +131,14 @@
         state.el.addEventListener('error', state.errorHandler);
         state.timer = setTimeout(function() {
             settleIframe(state, false, new Error('export iframe timeout'));
-        }, 60000);
+        }, 120000);
         document.body.appendChild(state.el);
         return state;
     }
 
     function ensureIframe(mediaId) {
         // Reuse the same readiness promise while the iframe is loading: two
-        // downloads started together must wait for the same bridge-ready.
+        // downloads started together must wait for the same project import.
         if (iframeState && iframeState.mediaId === mediaId) {
             return iframeState.promise;
         }
@@ -203,7 +201,7 @@
         if (!requestId || !pendingExports[requestId]) return;
         var pending = pendingExports[requestId];
 
-        if (data.type === 'OMEKA_EXPORT_FILE') {
+        if (data.type === 'EXPORT_FILE') {
             if (!isExportBytes(data.bytes)) {
                 delete pendingExports[requestId];
                 if (pending.timer !== null) clearTimeout(pending.timer);
@@ -215,7 +213,7 @@
             pending.resolve({ bytes: data.bytes, filename: data.filename, mimeType: data.mimeType });
             return;
         }
-        if (data.type === 'OMEKA_REQUEST_EXPORT_ERROR') {
+        if (data.type === 'REQUEST_EXPORT_ERROR') {
             delete pendingExports[requestId];
             if (pending.timer !== null) clearTimeout(pending.timer);
             pending.reject(new Error(data.error || 'Export failed'));
@@ -251,7 +249,7 @@
             // The export iframe is same-origin; target it explicitly rather
             // than '*' so the request can never reach a cross-origin document.
             state.el.contentWindow.postMessage(
-                { type: 'OMEKA_REQUEST_EXPORT', requestId: requestId, data: { format: format } },
+                { type: 'REQUEST_EXPORT', requestId: requestId, data: { format: format } },
                 window.location.origin
             );
         });
@@ -488,7 +486,10 @@
         preparation
             .then(function(state) { return requestExport(format, state); })
             .then(function(result) {
-                var mime = result.mimeType || (format === 'epub3' ? 'application/epub+zip' : 'application/zip');
+                var mime = result.mimeType;
+                if (!mime || mime === 'application/octet-stream') {
+                    mime = format === 'epub3' ? 'application/epub+zip' : 'application/zip';
+                }
                 var blob = new Blob([result.bytes], { type: mime });
                 triggerDownload(blob, slug + suffix);
             })

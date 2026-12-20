@@ -126,6 +126,8 @@ $configScript = <<<SCRIPT
         // data attributes on <body> + CSS in main.scss.
         window.__EXE_EMBEDDING_CONFIG__ = {
             basePath: {$editorBaseUrlJs},
+            initialProjectUrl: window.__OMEKA_EXE_CONFIG__.elpUrl,
+            usePackageTheme: window.__OMEKA_EXE_CONFIG__.exportOnly === true,
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
             hideUI: {

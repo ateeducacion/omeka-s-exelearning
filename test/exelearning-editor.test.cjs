@@ -32,10 +32,10 @@ test('handleMessage rejects messages from a foreign origin', () => {
     const { env, editor } = setup();
     const source = open(env, editor);
 
-    message(env, source, { type: 'DOCUMENT_CHANGED' }, 'https://evil.test');
+    message(env, source, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' }, 'https://evil.test');
     assert.equal(editor.hasUnsavedChanges, false);
 
-    message(env, source, { type: 'DOCUMENT_CHANGED' });
+    message(env, source, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
     assert.equal(editor.hasUnsavedChanges, true);
 });
 
@@ -44,7 +44,7 @@ test('handleMessage rejects messages from a foreign iframe', () => {
     open(env, editor);
     const foreign = createWindowDouble({ location: { origin: ORIGIN, pathname: '/' } });
 
-    message(env, foreign, { type: 'DOCUMENT_CHANGED' });
+    message(env, foreign, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
 
     assert.equal(editor.hasUnsavedChanges, false);
 });
@@ -53,7 +53,7 @@ test('handleMessage ignores messages without a type and before the editor is ope
     const { env, editor } = setup();
 
     // No iframe yet: even a well-formed message must be ignored.
-    message(env, env.window, { type: 'DOCUMENT_CHANGED' });
+    message(env, env.window, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
     assert.equal(editor.hasUnsavedChanges, false);
 
     const source = open(env, editor);
@@ -62,24 +62,50 @@ test('handleMessage ignores messages without a type and before the editor is ope
     assert.equal(editor.hasUnsavedChanges, false);
 });
 
+test('editor startup configures the parent without enabling save', () => {
+    const { env, editor } = setup();
+    const source = open(env, editor);
+    message(env, source, { type: 'EXELEARNING_READY' });
+    editor.requestSave();
+    assert.equal(source.postedMessages.length, 1);
+    assert.equal(source.postedMessages[0].message.type, 'CONFIGURE');
+    assert.equal(source.postedMessages[0].targetOrigin, ORIGIN);
+    assert.equal(editor.saveBtn.disabled, true);
+});
+
+for (const data of [{ type: 'DOCUMENT_LOAD_ERROR' }, { type: 'DOCUMENT_LOADED' },
+    { type: 'DOCUMENT_LOADED', projectImported: false }, { type: 'DOCUMENT_LOADED', projectImported: 'true' }]) {
+    test('a failed import blocks save: ' + JSON.stringify(data), () => {
+        const { env, editor } = setup();
+        const source = open(env, editor);
+        message(env, source, data);
+        editor.requestSave();
+        assert.equal(source.postedMessages.length, 0);
+        assert.equal(editor.saveBtn.disabled, true);
+        assert.equal(editor.loadingModal.classList.contains('is-visible'), true);
+        assert.equal(editor.loadingModal.querySelector('.exelearning-loading-modal__error-text').textContent,
+            'Error loading project');
+    });
+}
+
 test('DOCUMENT_LOADED enables the save button and clears the unsaved flag', () => {
     const { env, editor } = setup();
     const source = open(env, editor);
     editor.saveBtn.disabled = true;
     editor.hasUnsavedChanges = true;
 
-    message(env, source, { type: 'DOCUMENT_LOADED' });
+    message(env, source, { type: 'DOCUMENT_LOADED', projectImported: true });
 
     assert.equal(editor.saveBtn.disabled, false);
     assert.equal(editor.hasUnsavedChanges, false);
 });
 
-test('DOCUMENT_CHANGED marks the editor as having unsaved changes', () => {
+test('PROJECT_DIRTY marks the editor as having unsaved changes', () => {
     const { env, editor } = setup();
     const source = open(env, editor);
     assert.equal(editor.hasUnsavedChanges, false);
 
-    message(env, source, { type: 'DOCUMENT_CHANGED' });
+    message(env, source, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
 
     assert.equal(editor.hasUnsavedChanges, true);
 });
@@ -101,7 +127,7 @@ test('DOCUMENT_LOADED does not enable save while a save is in progress', () => {
     const source = open(env, editor);
 
     message(env, source, { type: 'exelearning-save-start' });
-    message(env, source, { type: 'DOCUMENT_LOADED' });
+    message(env, source, { type: 'DOCUMENT_LOADED', projectImported: true });
 
     assert.equal(editor.saveBtn.disabled, true);
 });
@@ -250,6 +276,7 @@ test('requestSave posts to the iframe targeting the page origin, never *', () =>
     const { env, editor } = setup();
     const source = open(env, editor);
 
+    message(env, source, { type: 'DOCUMENT_LOADED', projectImported: true });
     editor.requestSave();
 
     assert.equal(source.postedMessages.length, 1);
@@ -301,11 +328,11 @@ test('waits for DOMContentLoaded when the document is still loading', () => {
     editor.open(1, EDITOR_URL);
     const source = editor.iframe.contentWindow;
 
-    message(env, source, { type: 'DOCUMENT_CHANGED' });
+    message(env, source, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
     assert.equal(editor.hasUnsavedChanges, false, 'listeners are not bound yet');
 
     env.fire(env.document, 'DOMContentLoaded');
-    message(env, source, { type: 'DOCUMENT_CHANGED' });
+    message(env, source, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' });
     assert.equal(editor.hasUnsavedChanges, true);
 });
 

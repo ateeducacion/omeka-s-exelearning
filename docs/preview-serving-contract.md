@@ -27,8 +27,12 @@ temporary storage for iDevices. Reloading can lose progress.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [a48be0ebd](https://github.com/ateeducacion/exelearning/commit/a48be0ebd58f1fecb8413ae74231e9db0df40d3e)
+The editor is a trusted application. Use eXeLearning [ece9fd3d4](https://github.com/ateeducacion/exelearning/commit/ece9fd3d4eb606e1705ad79b9c789fde6494951c)
 or a release containing those changes to test this branch.
+Both the editor and export iframe use `initialProjectUrl`. They wait for
+`DOCUMENT_LOADED` with `projectImported: true` before saving or exporting.
+The editor keeps its interactive theme policy. Only the background export frame
+enables `usePackageTheme` to use the packaged files without installing them.
 The [media bundle revision](#reproducing-the-shared-files) identifies only the player.
 From a clean module checkout with Bun and Node installed, set `REVISION` to the full editor
 commit ID and run
