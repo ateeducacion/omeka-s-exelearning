@@ -56,7 +56,7 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [332ab3620](https://github.com/ateeducacion/exelearning/commit/332ab362000c28cbafd77d6fc48ce9ec8faafcf0)
+The editor is a trusted application. Use eXeLearning [2c898860f](https://github.com/ateeducacion/exelearning/commit/2c898860fe048e2d1071ce689b7a1d7ba298a069)
 or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
 Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
@@ -150,7 +150,7 @@ The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `ma
 in the module to verify the pinned build hash and run the integration tests.
 
 The editor client and optional Playground reader come from
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/332ab362000c28cbafd77d6fc48ce9ec8faafcf0/public/app/embedding).
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/2c898860fe048e2d1071ce689b7a1d7ba298a069/public/app/embedding).
 Run `make verify-reader EDITOR_SOURCE_DIR=../exelearning` with that checkout.
 Update both files and the CI reference together. The reader includes the
 fflate license. The reader and the editor preview share page preparation.
