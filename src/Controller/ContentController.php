@@ -125,7 +125,7 @@ class ContentController extends AbstractActionController
 
         $mime = $this->mimeTypes[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
         $headers->addHeaderLine('Content-Type', $mime);
-        $this->addSecurityHeaders($headers, $mime, $hash);
+        $this->addSecurityHeaders($headers, $mime, $hash, $file);
         $html = $mime === 'text/html';
         $headers->addHeaderLine(
             'Cache-Control',
@@ -222,8 +222,9 @@ class ContentController extends AbstractActionController
             return $intro;
         }
         $base = str_repeat('../', 3 + substr_count($file, '/'));
-        $child = '<script src="' . $base .
-            'modules/ExeLearning/asset/js/exe_external_media/exe-external-media-child.min.js"></script>';
+        $script = 'asset/js/exe_external_media/exe-external-media-child.min.js';
+        $version = (int) filemtime(dirname(__DIR__, 2) . '/' . $script);
+        $child = '<script src="' . $base . 'modules/ExeLearning/' . $script . '?v=' . $version . '"></script>';
         $offset = 0;
         if (preg_match('/<head\b[^>]*>/i', $intro, $match, PREG_OFFSET_CAPTURE)
             || preg_match('/<!doctype\b[^>]*>/i', $intro, $match, PREG_OFFSET_CAPTURE)
@@ -233,9 +234,13 @@ class ContentController extends AbstractActionController
         return substr_replace($intro, $child, $offset, 0);
     }
 
-    protected function addSecurityHeaders($headers, string $mimeType, string $id = ''): void
+    protected function addSecurityHeaders($headers, string $mimeType, string $id = '', string $file = ''): void
     {
-        $headers->addHeaderLine('X-Frame-Options', 'SAMEORIGIN');
+        // Only embedded websites have an opaque course page as their parent.
+        $embedded = $mimeType === 'text/html' && str_starts_with($file, 'content/resources/');
+        if (!$embedded) {
+            $headers->addHeaderLine('X-Frame-Options', 'SAMEORIGIN');
+        }
         $headers->addHeaderLine('X-Content-Type-Options', 'nosniff');
         $headers->addHeaderLine('Referrer-Policy', 'no-referrer');
         // Only these session-independent files may be read from an opaque origin.
@@ -255,7 +260,7 @@ class ContentController extends AbstractActionController
                 "connect-src 'self'" . $this->packageSource($id),
                 // The trusted viewer frames the provider after a click. Block the parser's earlier request.
                 "frame-src 'self'",
-                "frame-ancestors 'self'",
+                ...($embedded ? [] : ["frame-ancestors 'self'"]),
                 "form-action 'none'",
                 "base-uri 'self'",
             ]));

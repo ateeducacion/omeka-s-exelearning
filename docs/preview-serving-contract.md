@@ -25,6 +25,16 @@ images and media. Check the providers and scripts used by your courses before de
 An opaque origin prevents access to the surrounding page and its storage. The child supplies
 temporary storage for iDevices. Reloading can lose progress.
 
+Course pages keep their framing policy. HTML under `content/resources/` can
+be an embedded website. Only those documents omit `X-Frame-Options` and
+`frame-ancestors` because their course parent has an opaque origin.
+Other sites can also frame them if they have access to the URL. The
+response sandbox and file access checks still apply.
+
+The shared player offers the original file only when this viewer has an enabled
+ELPX download button. It verifies the active frame and a recent user gesture.
+The course supplies no URL. A standalone course keeps its own download function.
+
 ## Omeka S Playground
 
 The [blueprint](../blueprint.json) sets
@@ -46,7 +56,7 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [e67cb4423](https://github.com/ateeducacion/exelearning/commit/e67cb4423ab419542679adf05cf2c18dfc93d9e2)
+The editor is a trusted application. Use eXeLearning [332ab3620](https://github.com/ateeducacion/exelearning/commit/332ab362000c28cbafd77d6fc48ce9ec8faafcf0)
 or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
 Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
@@ -140,7 +150,7 @@ The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `ma
 in the module to verify the pinned build hash and run the integration tests.
 
 The editor client and optional Playground reader come from
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/e67cb4423ab419542679adf05cf2c18dfc93d9e2/public/app/embedding).
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/332ab362000c28cbafd77d6fc48ce9ec8faafcf0/public/app/embedding).
 Run `make verify-reader EDITOR_SOURCE_DIR=../exelearning` with that checkout.
 Update both files and the CI reference together. The reader includes the
 fflate license. The reader and the editor preview share page preparation.

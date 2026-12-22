@@ -39,7 +39,13 @@
     function init() {
         if (window.exelearningViewerReady) return;
         window.exelearningViewerReady = true;
-        window.exeExternalMediaHost?.observe('.exelearning-player iframe.exelearning-iframe[sandbox]');
+        window.exeExternalMediaHost?.observe('.exelearning-player iframe.exelearning-iframe[sandbox]', function(frame) {
+            if (frame.hasAttribute('data-exe-playground')) return null;
+            const viewer = frame.closest('.exelearning-viewer');
+            const toolbar = viewer && viewer.querySelector('.exelearning-download[data-elp-url]');
+            if (!toolbar || !toolbar.getAttribute('data-elp-url') || toolbar.hasAttribute('data-busy')) return null;
+            return toolbar.querySelector('[data-format="elpx"]:not(.exelearning-download__item--disabled)');
+        });
 
         if (document.querySelector('iframe[data-exe-playground]')) {
             import('./playground-reader.js');

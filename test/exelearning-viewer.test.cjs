@@ -144,6 +144,31 @@ test('when the document is still loading, work starts after DOMContentLoaded', (
     assert.deepEqual(calls, ['requestFullscreen']);
 });
 
+test('offers only the available original from the same viewer and leaves Playground to the reader', () => {
+    const env = createEnvironment();
+    const first = addViewer(env);
+    const second = addViewer(env);
+    let button;
+    env.window.exeExternalMediaHost = { observe(selector, download) { button = download; } };
+    env.loadScript(SCRIPT);
+    const toolbar = env.document.createElement('div');
+    toolbar.className = 'exelearning-download';
+    toolbar.setAttribute('data-elp-url', '/original.elpx');
+    toolbar.innerHTML = '<a data-format="elpx">Download</a>';
+    second.player.closest('.exelearning-viewer').appendChild(toolbar);
+    assert.equal(button(first.player.querySelector('iframe')), null);
+    const frame = second.player.querySelector('iframe');
+    assert.equal(button(frame), toolbar.querySelector('a'));
+    toolbar.setAttribute('data-busy', '1');
+    assert.equal(button(frame), null);
+    toolbar.removeAttribute('data-busy');
+    frame.setAttribute('data-exe-playground', '1');
+    assert.equal(button(frame), null);
+    frame.removeAttribute('data-exe-playground');
+    toolbar.querySelector('a').className = 'exelearning-download__item--disabled';
+    assert.equal(button(frame), null);
+});
+
 test('observe is called once with a selector limited to sandboxed package frames', () => {
     const env = createEnvironment();
     env.document.body.innerHTML = '<div class="exelearning-player">'

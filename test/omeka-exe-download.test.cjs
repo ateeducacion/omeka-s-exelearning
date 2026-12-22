@@ -353,49 +353,6 @@ test('the split-button menu opens, closes and closes on Escape', () => {
     assert.equal(menu.hidden, true);
 });
 
-test('routes the content downloadElpx() to the original upload', async () => {
-    const calls = [];
-    let original;
-    const env = setup({
-        html: '<div class="exelearning-viewer">'
-            + '<iframe class="exelearning-iframe" id="viewer-frame"></iframe>'
-            + '<div class="exelearning-download" data-elp-url="/files/original.elpx"'
-            + ' data-media-id="9" data-slug="pkg">'
-            + '<a data-format="elpx" data-suffix=".elpx">elpx</a></div></div>',
-        fetch: (url) => {
-            calls.push(url);
-            return blobResponse();
-        },
-        beforeLoad: (env) => {
-            original = () => { throw new Error('original download used'); };
-            env.document.getElementById('viewer-frame').contentWindow.downloadElpx = original;
-        },
-    });
-    const frame = env.document.getElementById('viewer-frame');
-
-    await frame.contentWindow.downloadElpx();
-    await flush();
-
-    assert.notEqual(frame.contentWindow.downloadElpx, original);
-    assert.deepEqual(calls, ['/files/original.elpx']);
-    assert.equal(env.document._clicks.at(-1).download, 'pkg.elpx');
-});
-
-test('does not route content downloads when the .elpx toolbar item is disabled', () => {
-    const env = setup({
-        html: '<div class="exelearning-viewer">'
-            + '<iframe class="exelearning-iframe" id="viewer-frame"></iframe>'
-            + '<div class="exelearning-download" data-elp-url="/files/original.elpx" data-media-id="9">'
-            + '<a class="exelearning-download__item--disabled" data-format="elpx">elpx</a></div></div>',
-        beforeLoad: (env) => {
-            env.document.getElementById('viewer-frame').contentWindow.downloadElpx = () => 'original';
-        },
-    });
-    const frame = env.document.getElementById('viewer-frame');
-
-    assert.equal(frame.contentWindow.downloadElpx(), 'original');
-});
-
 // ---------------------------------------------------------------------------
 // Export iframe lifecycle and response correlation
 // ---------------------------------------------------------------------------

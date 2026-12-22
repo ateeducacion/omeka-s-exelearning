@@ -741,6 +741,19 @@ class ContentControllerTest extends TestCase
         $this->assertNull($response->getHeaders()->get('Content-Security-Policy'));
     }
 
+    public function testOnlyEmbeddedWebsitesCanHaveAnOpaqueParent(): void
+    {
+        foreach (['index.html', 'html/page.html', 'content/resources/site/index.html'] as $file) {
+            $headers = new \Laminas\Http\Headers();
+            $this->callProtectedMethod($this->controller, 'addSecurityHeaders', [$headers, 'text/html', '', $file]);
+            $csp = $headers->get('Content-Security-Policy')->getFieldValue();
+            $embedded = $file === 'content/resources/site/index.html';
+            $this->assertSame($embedded, $headers->get('X-Frame-Options') === null);
+            $this->assertSame(!$embedded, str_contains($csp, "frame-ancestors 'self'"));
+            $this->assertStringContainsString('sandbox allow-scripts allow-forms allow-downloads;', $csp);
+        }
+    }
+
     public function testDocumentAndDetachedViewerKeepScriptsIsolated(): void
     {
         $hash = str_repeat('c', 40);
@@ -762,7 +775,7 @@ class ContentControllerTest extends TestCase
         $this->assertSame('no-referrer', $headers->get('Referrer-Policy')->getFieldValue());
         $this->assertSame((string) strlen($this->body), $headers->get('Content-Length')->getFieldValue());
         $this->assertStringStartsWith('<!doctype html><html><head><script src="../../../../modules/ExeLearning/', $this->body);
-        $this->assertStringContainsString('exe-external-media-child.min.js"></script><script>window.course', $this->body);
+        $this->assertMatchesRegularExpression('~exe-external-media-child.min.js\?v=\d+"></script><script>window.course~', $this->body);
         $this->assertStringEndsWith(str_repeat('x', 8192), $this->body);
         $this->controller->getRequest()->setMethod('HEAD');
         $this->assertSame($headers->get('Content-Length')->getFieldValue(), $this->serve()->getHeaders()->get('Content-Length')->getFieldValue());
