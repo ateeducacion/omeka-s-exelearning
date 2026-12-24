@@ -28,7 +28,7 @@ memory. A nested item upload could reach the viewer before its content was extra
 course boundary for embedded viewing and a new tab. `ElpFileService::SANDBOX` defines the
 tokens. The HTML response also carries them. The viewer controls playback, while the
 course determines the position of its own placeholder. See the [serving contract](../../../preview-serving-contract.md)
-for URL shapes, library revisions and reproducible deployment checks.
+for URL shapes, the player revision and reproducible deployment checks.
 
 ## Affected areas
 

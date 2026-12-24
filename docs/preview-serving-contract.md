@@ -127,19 +127,11 @@ Confirm the site path and ownership first. Keep the published `files/exelearning
 
 ## Reproducing the shared files
 
-Set `MODULE` to an absolute path to this module. From
-[Content Delivery bbf35dbbe](https://github.com/ateeducacion/exelearning-content-delivery/tree/bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f)
-run
+`lib/content-delivery` holds `AssetResponse`, which plans and streams byte ranges, and its license.
+The WordPress and Nextcloud plugins keep the same class and test. Carry any fix to them. Omeka owns
+ZIP validation, file lookup, permissions, session handling and response headers.
 
-```sh
-php tools/embed.php ExeLearningOmeka "$MODULE/lib/content-delivery" --check
-```
-
-The check compares `AssetResponse.php` and its license and rejects the obsolete `PreviewArchive.php`. Omit
-`--check` to regenerate the namespaced copy, then check it again. Omeka owns ZIP validation,
-file lookup, permissions, session handling and response headers.
-
-From [eXeLearning 5a3156e9d](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f)
+Set `MODULE` to an absolute path to this module. From [eXeLearning 5a3156e9d](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f)
 run
 
 ```sh

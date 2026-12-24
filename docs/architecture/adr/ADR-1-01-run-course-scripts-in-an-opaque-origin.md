@@ -61,8 +61,8 @@ Keep provider frames out of the course with `frame-src 'self'`. The shared playe
 requests and builds the provider URL on the host. The course cannot select
 an arbitrary URL for the host to frame.
 
-Keep ZIP validation, media permissions, CSRF and session ownership in Omeka. Delegate range
-planning and streaming to the namespaced PHP library. Keep preview local to the static editor.
+Keep ZIP validation, media permissions, CSRF and session ownership in Omeka. Leave range
+planning and streaming to `AssetResponse`. Keep preview local to the static editor.
 Offer only the normal save path to authorized editors. Disable editor entry points when the
 isolated preview shell is absent. Check the paired scripts before packaging.
 
