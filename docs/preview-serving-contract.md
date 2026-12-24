@@ -19,9 +19,12 @@ control and URLs. For custom themes use `.exelearning-viewer[data-media-id="42"]
 DOM IDs have been removed.
 
 The trusted host controls the provider, URL and position of an external player. Only supported
-providers are eligible. The course's `frame-src 'self'` keeps the browser from making an early
-request for a provider iframe. Author code can still contact other sites, for example through
-images and media. Check the providers and scripts used by your courses before deployment.
+providers are eligible. An ordinary embed plays in its own box. A video that an activity drives,
+in Interactive Video and the question games, plays inside that activity's video area. The host
+draws both over the frame, in `.exelearning-player`. The course's `frame-src 'self'` keeps the
+browser from making an early request for a provider iframe. Author code can still contact other
+sites, for example through images and media. Check the providers and scripts used by your courses
+before deployment.
 An opaque origin prevents access to the surrounding page and its storage. The child supplies
 temporary storage for iDevices. Reloading can lose progress.
 
@@ -56,7 +59,7 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [2c898860f](https://github.com/ateeducacion/exelearning/commit/2c898860fe048e2d1071ce689b7a1d7ba298a069)
+The editor is a trusted application. Use eXeLearning [5a3156e9d](https://github.com/ateeducacion/exelearning/commit/5a3156e9d388f277a70261aeef7b05c5f9afe04f)
 or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
 Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
@@ -136,7 +139,7 @@ The check compares `AssetResponse.php` and its license and rejects the obsolete 
 `--check` to regenerate the namespaced copy, then check it again. Omeka owns ZIP validation,
 file lookup, permissions, session handling and response headers.
 
-From [eXeLearning 28b2b7c6d](https://github.com/ateeducacion/exelearning/tree/28b2b7c6db156def05b2a332ca3e8abfdec2ed5c)
+From [eXeLearning 5a3156e9d](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f)
 run
 
 ```sh
@@ -145,12 +148,13 @@ bun run bundle:external-media
 diff -r public/app/common/exe_external_media/dist "$MODULE/asset/js/exe_external_media"
 ```
 
-The adapter uses player `1.2.0-rc.2`, protocol 1, with `inline-slot-v1` and `viewer-lifecycle-v1`.
+The adapter uses player `1.2.0-rc.3`, protocol 1, with `inline-slot-v1`, `inline-slot-v2` and
+`viewer-lifecycle-v1`.
 The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `make test-js`
 in the module to verify the pinned build hash and run the integration tests.
 
 The editor client and optional Playground reader come from
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/2c898860fe048e2d1071ce689b7a1d7ba298a069/public/app/embedding).
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f/public/app/embedding).
 Run `make verify-reader EDITOR_SOURCE_DIR=../exelearning` with that checkout.
 Update both files and the CI reference together. The reader includes the
 fflate license. The reader and the editor preview share page preparation.
