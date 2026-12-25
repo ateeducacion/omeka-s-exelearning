@@ -59,7 +59,7 @@ in the media page and in a new tab, then download the original file.
 
 ## Editor compatibility
 
-The editor is a trusted application. Use eXeLearning [f1fe838c0](https://github.com/ateeducacion/exelearning/commit/f1fe838c00321b753d00162738344fb4e10df50d)
+The editor is a trusted application. Use eXeLearning [f9f05a1f0](https://github.com/ateeducacion/exelearning/commit/f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b)
 or a release containing those changes to test this branch. Ctrl/Cmd+S must reach
 Omeka without downloading a local copy from the hidden Save button.
 Both the editor and export iframe use `initialProjectUrl`. They wait for
@@ -131,7 +131,7 @@ Confirm the site path and ownership first. Keep the published `files/exelearning
 The WordPress and Nextcloud plugins keep the same class and test. Carry any fix to them. Omeka owns
 ZIP validation, file lookup, permissions, session handling and response headers.
 
-Set `MODULE` to an absolute path to this module. From [eXeLearning f1fe838c0](https://github.com/ateeducacion/exelearning/tree/f1fe838c00321b753d00162738344fb4e10df50d)
+Set `MODULE` to an absolute path to this module. From [eXeLearning f9f05a1f0](https://github.com/ateeducacion/exelearning/tree/f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b)
 run
 
 ```sh
@@ -146,7 +146,7 @@ The player is dual-licensed under AGPL-3.0-or-later or GPL-3.0-or-later. Run `ma
 in the module to verify the pinned build hash and run the integration tests.
 
 The editor client and optional Playground reader come from
-[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/f1fe838c00321b753d00162738344fb4e10df50d/public/app/embedding).
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b/public/app/embedding).
 Run `make verify-reader EDITOR_SOURCE_DIR=../exelearning` with that checkout.
 Update both files and the CI reference together. The reader includes the
 fflate license. The reader and the editor preview share page preparation.
