@@ -450,6 +450,29 @@ class StylesServiceTest extends TestCase
         StylesService::parseConfigXml($payload);
     }
 
+    public function testParseConfigXmlRejectsDoctypeInUtf16(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('config.xml must not contain a DOCTYPE declaration.');
+        StylesService::parseConfigXml(
+            $this->utf16('<!DOCTYPE theme><theme><name>x</name></theme>')
+        );
+    }
+
+    public function testParseConfigXmlAcceptsUtf16(): void
+    {
+        $config = StylesService::parseConfigXml(
+            $this->utf16('<theme><name>x</name><title>Diseño</title></theme>')
+        );
+        $this->assertSame('Diseño', $config['title']);
+    }
+
+    private function utf16(string $xml): string
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-16"?>' . $xml;
+        return "\xFF\xFE" . mb_convert_encoding($xml, 'UTF-16LE', 'UTF-8');
+    }
+
     public function testParseConfigXmlDoesNotSubstituteEntities(): void
     {
         // Without a DOCTYPE there is no XXE vector; ensure a normal document

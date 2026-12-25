@@ -11,14 +11,15 @@ use ZipArchive;
  * Replaces blind ZipArchive::extractTo() — which is not a guaranteed security
  * boundary across libzip builds — with an entry-by-entry extractor that:
  *  - rejects zip-slip entries (traversal, absolute, backslash, stream-wrapper),
- *  - confines every write inside the destination directory, and
+ *  - confines every write inside the destination directory,
+ *  - caps the folders it creates, and
  *  - caps the entry count and the *actual* decompressed byte count to defuse
  *    zip bombs (the cap is enforced on bytes written, not the central
  *    directory's declared sizes, which an attacker controls).
  */
 final class ZipSafety
 {
-    /** Maximum number of entries permitted in one archive. */
+    /** Maximum number of entries permitted in one archive, and of folders created for them. */
     public const DEFAULT_MAX_FILES = 50000;
 
     /** Maximum total uncompressed bytes permitted (1 GiB). */
@@ -188,6 +189,7 @@ final class ZipSafety
         // zip-bomb byte cap stays here because it must be measured on the real
         // decompressed bytes, not the attacker-controlled declared sizes.
         $totalBytes = 0;
+        $folders = 0;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $stat = $zip->statIndex($i);
             if ($stat === false) {
@@ -204,11 +206,11 @@ final class ZipSafety
             $target = $destReal . '/' . ltrim(str_replace('\\', '/', $relative), '/');
 
             if (substr($name, -1) === '/') {
-                self::ensureDir($target);
+                self::ensureDir($target, $folders, $maxFiles);
                 continue;
             }
 
-            self::ensureDir(dirname($target));
+            self::ensureDir(dirname($target), $folders, $maxFiles);
             $totalBytes = self::writeEntry($zip, $name, $target, $totalBytes, $maxTotalBytes);
         }
     }
@@ -260,8 +262,18 @@ final class ZipSafety
         return $totalBytes;
     }
 
-    private static function ensureDir(string $dir): void
+    /**
+     * Create a folder and its missing parents, adding each one to $folders.
+     *
+     * @throws \RuntimeException
+     */
+    private static function ensureDir(string $dir, int &$folders, int $maxFolders): void
     {
+        for ($path = $dir; !is_dir($path); $path = dirname($path)) {
+            if (++$folders > $maxFolders) {
+                throw new \RuntimeException('Archive contains too many folders.');
+            }
+        }
         if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not create a directory from the archive.');
         }

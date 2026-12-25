@@ -8,6 +8,7 @@ use Laminas\EventManager\SharedEventManagerInterface;
 use Laminas\ServiceManager\ServiceLocatorInterface;
 use Laminas\Mvc\Controller\AbstractController;
 use Laminas\View\Renderer\PhpRenderer;
+use Omeka\Api\Request;
 use Omeka\Module\AbstractModule;
 use Omeka\Mvc\Controller\Plugin\Messenger;
 use Omeka\Stdlib\Message;
@@ -592,6 +593,7 @@ JS
     public function handleMediaHydrate(Event $event)
     {
         $entity = $event->getParam('entity');
+        $this->dropExtractionDataOnCreate($entity, $event->getParam('request'));
 
         // Get the filename from the entity
         $filename = null;
@@ -636,12 +638,34 @@ JS
                     $visible = !in_array((string) $rawValue, ['0', 'false', 'no', 'off', ''], true);
 
                     if (method_exists($entity, 'getData') && method_exists($entity, 'setData')) {
-                        $data = $entity->getData() ?? [];
+                        $data = (array) $entity->getData();
                         $data['exelearning_teacher_mode_visible'] = $visible ? '1' : '0';
                         $entity->setData($data);
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Start a new media without extraction data.
+     *
+     * Omeka stores the `data` sent with a create request, but only the module
+     * knows if and where it has unpacked a course.
+     *
+     * @param mixed $entity
+     * @param mixed $request
+     */
+    protected function dropExtractionDataOnCreate($entity, $request): void
+    {
+        if (!$request || $request->getOperation() !== Request::CREATE) {
+            return;
+        }
+
+        $data = $entity->getData();
+        if (is_array($data)) {
+            unset($data['exelearning_extracted_hash'], $data['exelearning_processed']);
+            $entity->setData($data);
         }
     }
 

@@ -25,4 +25,17 @@ class EntityManager
     public function refresh($entity): void
     {
     }
+
+    /**
+     * Connection to a database without rows.
+     */
+    public function getConnection()
+    {
+        return new class {
+            public function fetchOne(string $sql, array $params = [])
+            {
+                return false;
+            }
+        };
+    }
 }

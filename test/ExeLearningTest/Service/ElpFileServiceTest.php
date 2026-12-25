@@ -159,6 +159,43 @@ class ElpFileServiceTest extends TestCase
         $this->assertNull($this->service->getMediaHash($media));
     }
 
+    /**
+     * @dataProvider notAnExtractionFolderProvider
+     * @param mixed $stored
+     */
+    public function testGetMediaHashReturnsNullUnlessItIsASha1($stored): void
+    {
+        $media = new MediaRepresentation(
+            'http://example.com/file.elpx',
+            'Test File',
+            'file.elpx',
+            1,
+            ['exelearning_extracted_hash' => $stored]
+        );
+
+        $this->assertNull($this->service->getMediaHash($media));
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public function notAnExtractionFolderProvider(): array
+    {
+        $sha1 = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
+
+        return [
+            'empty' => [''],
+            'another name' => ['other'],
+            'a path' => [$sha1 . '/content'],
+            'a path before it' => ['../' . $sha1],
+            'one character less' => [substr($sha1, 1)],
+            'one character more' => [$sha1 . '0'],
+            'capital letters' => [strtoupper($sha1)],
+            'a line break at the end' => [$sha1 . "\n"],
+            'not text' => [[$sha1]],
+        ];
+    }
+
     // =========================================================================
     // hasPreview() tests
     // =========================================================================
@@ -414,6 +451,126 @@ class ElpFileServiceTest extends TestCase
         $this->assertDirectoryExists($this->testDir);
     }
 
+    public function testCleanupMediaByHashOnlyRemovesAnExtractionFolder(): void
+    {
+        $basePath = $this->testDir . '/exelearning';
+        $sha1 = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
+        mkdir($basePath . '/' . $sha1 . '/content', 0755, true);
+        mkdir($basePath . '/other', 0755);
+
+        $this->service->cleanupMediaByHash('other');
+        $this->service->cleanupMediaByHash($sha1 . '/content');
+        $this->assertDirectoryExists($basePath . '/other');
+        $this->assertDirectoryExists($basePath . '/' . $sha1 . '/content');
+
+        $this->service->cleanupMediaByHash($sha1);
+        $this->assertDirectoryDoesNotExist($basePath . '/' . $sha1);
+    }
+
+    public function testCleanupMediaByHashKeepsAFolderThatAnotherMediaUses(): void
+    {
+        // An item copied through the API by an earlier version names the same
+        // folder as the first one.
+        $sha1 = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
+        $folder = $this->testDir . '/exelearning/' . $sha1;
+        mkdir($folder, 0755, true);
+        $database = $this->mediaTable(['exelearning_extracted_hash' => $sha1]);
+        $service = $this->serviceOn($database);
+
+        $service->cleanupMediaByHash($sha1);
+        $this->assertDirectoryExists($folder);
+
+        $database->exec('DELETE FROM media');
+        $service->cleanupMediaByHash($sha1);
+        $this->assertDirectoryDoesNotExist($folder);
+    }
+
+    public function testCleanupMediaByHashOnlyLooksAtTheFolderOfOtherMedia(): void
+    {
+        $sha1 = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
+        $folder = $this->testDir . '/exelearning/' . $sha1;
+        mkdir($folder, 0755, true);
+
+        $this->serviceOn($this->mediaTable(['title' => $sha1], null))->cleanupMediaByHash($sha1);
+        $this->assertDirectoryDoesNotExist($folder);
+    }
+
+    /**
+     * @dataProvider newExtractionProvider
+     */
+    public function testANewExtractionKeepsAFolderThatAnotherMediaUses(string $method): void
+    {
+        $sha1 = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
+        $folder = $this->testDir . '/exelearning/' . $sha1;
+        mkdir($folder, 0755, true);
+        $path = $this->testDir . '/new.elpx';
+        $this->createTestZip($path, ['index.html' => '<html></html>', 'content.xml' => '<ode></ode>']);
+        copy($path, $this->filesPath . '/original/shared.elpx');
+        $data = ['exelearning_extracted_hash' => $sha1];
+        $media = new MediaRepresentation('http://example.com/shared.elpx', 'Test File', 'shared.elpx', 1, $data);
+
+        $this->serviceOn($this->mediaTable($data))->$method($media, $path);
+        $this->assertDirectoryExists($folder);
+
+        $this->serviceOn($this->mediaTable())->$method($media, $path);
+        $this->assertDirectoryDoesNotExist($folder);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public function newExtractionProvider(): array
+    {
+        return ['process again' => ['processUploadedFile'], 'replace' => ['replaceFile']];
+    }
+
+    /**
+     * A media table with a row for each value, so that the query really runs.
+     *
+     * @param mixed ...$rows
+     */
+    private function mediaTable(...$rows): \PDO
+    {
+        $database = new \PDO('sqlite::memory:');
+        $database->exec('CREATE TABLE media (data TEXT)');
+        foreach ($rows as $data) {
+            $database->prepare('INSERT INTO media VALUES (?)')->execute([json_encode($data)]);
+        }
+        return $database;
+    }
+
+    private function serviceOn(\PDO $database): ElpFileService
+    {
+        $entityManager = new class($database) extends EntityManager {
+            private \PDO $database;
+
+            public function __construct(\PDO $database)
+            {
+                $this->database = $database;
+            }
+
+            public function getConnection()
+            {
+                return new class($this->database) {
+                    private \PDO $database;
+
+                    public function __construct(\PDO $database)
+                    {
+                        $this->database = $database;
+                    }
+
+                    public function fetchOne(string $sql, array $params = [])
+                    {
+                        $statement = $this->database->prepare($sql);
+                        $statement->execute($params);
+                        return $statement->fetchColumn();
+                    }
+                };
+            }
+        };
+        return new ElpFileService(new ApiManager(), $entityManager, $this->testDir . '/exelearning', $this->filesPath);
+    }
+
     // =========================================================================
     // isExeLearningMedia() — what this module actually claims
     // =========================================================================
@@ -569,6 +726,41 @@ class ElpFileServiceTest extends TestCase
         $service->processUploadedFile($media);
 
         $this->assertSame('', $entity->data['exelearning_process_error']);
+        $this->assertSame('1', $entity->data['exelearning_processed']);
+    }
+
+    public function testProcessingRecordsItsFolderWhenTheDataIsNotAnArray(): void
+    {
+        // Omeka stores any JSON value sent as the data of a new media.
+        $this->createTestZip($this->filesPath . '/original/text.elpx', [
+            'index.html' => '<html></html>',
+        ]);
+        $entity = new class {
+            /** @var mixed */
+            public $data = 'text';
+
+            public function getData()
+            {
+                return $this->data;
+            }
+
+            public function setData($data): void
+            {
+                $this->data = $data;
+            }
+        };
+        $service = new ElpFileService(
+            new ApiManager(),
+            new RecordingEntityManager($entity),
+            $this->testDir . '/exelearning',
+            $this->filesPath
+        );
+
+        $result = $service->processUploadedFile(
+            new MediaRepresentation('http://e/t.elpx', 'T', 'text.elpx', 9, [])
+        );
+
+        $this->assertSame($result['hash'], $entity->data['exelearning_extracted_hash']);
         $this->assertSame('1', $entity->data['exelearning_processed']);
     }
 
@@ -902,7 +1094,7 @@ class ElpFileServiceTest extends TestCase
     {
         // Create base path and old extracted content
         $basePath = $this->testDir . '/exelearning-cleanup';
-        $oldHash = 'oldhash123456789012345678901234567890ab';
+        $oldHash = sha1('old');
         $oldExtractPath = $basePath . '/' . $oldHash;
         mkdir($oldExtractPath, 0755, true);
         file_put_contents($oldExtractPath . '/old-file.html', 'old content');

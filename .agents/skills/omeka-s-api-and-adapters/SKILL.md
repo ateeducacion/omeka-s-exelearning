@@ -76,6 +76,10 @@ Per-media state lives in the entity's `data` array, read back through
 | `exelearning_has_screenshot` | `'1'` when `screenshot.png` was extracted |
 | `exelearning_teacher_mode_visible` | `'1'`/`'0'`, set from the admin edit form |
 
+Omeka also stores the `data` a client sends when it creates a media.
+`handleMediaHydrate()` drops `exelearning_extracted_hash` and
+`exelearning_processed` from it: only the module writes those two.
+
 Values are stored as **strings**, and booleans arrive from HTML forms in many
 spellings. Compare against an explicit falsy list
 (`['0', 'false', 'no', 'off', '']`) rather than casting — `(bool) 'false'` is

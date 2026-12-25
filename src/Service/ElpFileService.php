@@ -47,6 +47,9 @@ HTACCESS;
      */
     const SCREENSHOT_FILENAME = 'screenshot.png';
 
+    /** Name of an extraction folder: the SHA-1 made by generateHash(). */
+    private const HASH_PATTERN = '/^[a-f0-9]{40}$/D';
+
     /** @var ApiManager */
     protected $api;
 
@@ -194,7 +197,7 @@ HTACCESS;
 
         // Drop the previous extraction now that the new one is committed.
         if ($oldHash && $oldHash !== $hash) {
-            $this->deleteDirectory($this->basePath . '/' . $oldHash);
+            $this->cleanupMediaByHash($oldHash);
         }
 
         $this->log('info', 'Processing complete');
@@ -310,7 +313,7 @@ HTACCESS;
         // 3. Point the media at the new extraction, then (only now) drop the old.
         $result = $this->finalizeExtraction($media, $stagingPath, $newHash);
         if ($oldHash && $oldHash !== $newHash) {
-            $this->deleteDirectory($this->basePath . '/' . $oldHash);
+            $this->cleanupMediaByHash($oldHash);
         }
 
         return $result;
@@ -318,7 +321,9 @@ HTACCESS;
 
 
     /**
-     * Remove the extraction directory for a hash.
+     * Remove the extraction directory for a hash, unless another media uses it.
+     *
+     * Earlier versions let a copied item name the folder of the first one.
      *
      * Takes the hash rather than a representation because the caller is bound
      * to `entity.remove.post`, which hands over a Doctrine entity; the rest of
@@ -329,7 +334,15 @@ HTACCESS;
      */
     public function cleanupMediaByHash(string $hash): void
     {
-        if ($hash !== '') {
+        if (!preg_match(self::HASH_PATTERN, $hash)) {
+            return;
+        }
+
+        $used = $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1 FROM media WHERE data LIKE ?',
+            ['%"exelearning_extracted_hash"%"' . $hash . '"%']
+        );
+        if (!$used) {
             $this->deleteDirectory($this->basePath . '/' . $hash);
         }
     }
@@ -397,7 +410,9 @@ HTACCESS;
     public function getMediaHash(MediaRepresentation $media): ?string
     {
         $data = $media->mediaData();
-        return $data['exelearning_extracted_hash'] ?? null;
+        $hash = $data['exelearning_extracted_hash'] ?? null;
+
+        return is_string($hash) && preg_match(self::HASH_PATTERN, $hash) ? $hash : null;
     }
 
     /**
@@ -642,8 +657,8 @@ HTACCESS;
             return;
         }
 
-        // Merge with existing data
-        $existingData = $mediaEntity->getData() ?? [];
+        // Merge with existing data, which can be null or any other JSON value
+        $existingData = (array) $mediaEntity->getData();
         $this->log('info', sprintf('Existing data: %s', json_encode($existingData)));
 
         $newData = array_merge($existingData, $data);

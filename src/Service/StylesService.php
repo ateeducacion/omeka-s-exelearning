@@ -39,8 +39,8 @@ class StylesService
     /** Zip-bomb cap on the decompressed size of one style package (100 MiB). */
     public const MAX_EXTRACTED_BYTES = 104857600;
 
-    /** Largest config.xml read into memory during validation (1 MiB). */
-    public const MAX_CONFIG_XML_BYTES = 1048576;
+    /** Largest config.xml read into memory during validation (64 KiB; real ones take 3). */
+    public const MAX_CONFIG_XML_BYTES = 65536;
 
     /**
      * File extensions allowed inside a style ZIP.
@@ -495,6 +495,10 @@ class StylesService
         libxml_use_internal_errors($prev);
         if ($xml === false) {
             throw new \RuntimeException('config.xml is not valid XML.');
+        }
+        // Check the parsed document too, so the answer is the same in every encoding.
+        if (dom_import_simplexml($xml)->ownerDocument->doctype !== null) {
+            throw new \RuntimeException('config.xml must not contain a DOCTYPE declaration.');
         }
         $name = isset($xml->name) ? trim((string) $xml->name) : '';
         if ($name === '') {

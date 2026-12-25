@@ -15,16 +15,16 @@ class FakeMediaEntity
     /** @var string|null Renderer set by Module::handleMediaHydrate(). */
     public $renderer = null;
 
-    /** @var array<string, mixed> */
-    public array $data = [];
+    /** @var mixed Omeka stores any JSON value here. */
+    public $data;
 
     private string $filename;
     private int $id;
 
     /**
-     * @param array<string, mixed> $data
+     * @param mixed $data
      */
-    public function __construct(string $filename, int $id = 1, array $data = [])
+    public function __construct(string $filename, int $id = 1, $data = [])
     {
         $this->filename = $filename;
         $this->id = $id;
@@ -47,17 +47,17 @@ class FakeMediaEntity
     }
 
     /**
-     * @return array<string, mixed>
+     * @return mixed
      */
-    public function getData(): array
+    public function getData()
     {
         return $this->data;
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param mixed $data
      */
-    public function setData(array $data): void
+    public function setData($data): void
     {
         $this->data = $data;
     }
