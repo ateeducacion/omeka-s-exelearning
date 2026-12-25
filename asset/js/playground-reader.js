@@ -33,7 +33,8 @@ for (const frame of document.querySelectorAll('iframe[data-exe-playground]')) {
             const url = new URL(path, location.href);
             if (!info.contentPath || !url.pathname.endsWith(info.contentPath)) throw new Error('Unknown project');
             const [bytes, script] = await Promise.all([
-                get(info.url, signal).then(response => response.arrayBuffer()),
+                // A Blob, not a buffer: stored audio and video are parts of it, not copies.
+                get(info.url, signal).then(response => response.blob()),
                 get(child, signal).then(response => response.text()),
             ]);
             const { entries } = await readPackage(bytes);
