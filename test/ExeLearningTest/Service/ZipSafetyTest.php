@@ -354,6 +354,28 @@ class ZipSafetyTest extends TestCase
         $this->assertFileExists($dest . '/b.txt');
     }
 
+    public function testExtractCountsTheFoldersItCreates(): void
+    {
+        // Three entries that need four folders.
+        $zip = $this->makeZip(['a/one.txt' => '1', 'b/c/' => '', 'd/two.txt' => '2']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Archive contains too many folders.');
+        ZipSafety::extractFile($zip, $this->tmpRoot . '/out', 3);
+    }
+
+    public function testExtractAllowsExactlyTheMaximumFolderCount(): void
+    {
+        // A folder shared by several entries counts once.
+        $zip = $this->makeZip(['a/b/' => '', 'a/b/one.txt' => '1', 'a/b/c/two.txt' => '2']);
+        $dest = $this->tmpRoot . '/out';
+
+        ZipSafety::extractFile($zip, $dest, 3);
+
+        $this->assertFileExists($dest . '/a/b/one.txt');
+        $this->assertFileExists($dest . '/a/b/c/two.txt');
+    }
+
     public function testExtractAllowsExactlyTheMaximumTotalBytes(): void
     {
         $zip = $this->makeZip(['exact.bin' => str_repeat('x', 100)]);

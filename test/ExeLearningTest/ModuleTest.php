@@ -20,6 +20,7 @@ use ExeLearningTest\Doubles\RecordingSharedEventManager;
 use Laminas\EventManager\Event;
 use Laminas\Log\Logger;
 use Laminas\View\Renderer\PhpRenderer;
+use Omeka\Api\Request;
 use Omeka\Mvc\Controller\Plugin\Messenger;
 use Omeka\Settings\Settings;
 use PHPUnit\Framework\TestCase;
@@ -847,6 +848,79 @@ class ModuleTest extends TestCase
         $module->handleMediaHydrate(new Event('api.hydrate.post', null, ['entity' => $entity]));
 
         $this->assertSame(['exelearning_extracted_hash' => 'abc'], $entity->data);
+    }
+
+    /**
+     * @dataProvider createdMediaProvider
+     */
+    public function testANewMediaStartsWithoutExtractionData(string $filename): void
+    {
+        // Omeka stores the `data` sent with a new media. These two keys are
+        // written by the module when it unpacks the course, never by a client.
+        $entity = new FakeMediaEntity($filename, 42, [
+            'exelearning_extracted_hash' => 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
+            'exelearning_processed' => '1',
+            'exelearning_teacher_mode_visible' => '1',
+            'title' => 'Course',
+        ]);
+        $module = new TestableModule();
+
+        $module->handleMediaHydrate(new Event('api.hydrate.post', null, [
+            'entity' => $entity,
+            'request' => new FakeApiRequest([], Request::CREATE),
+        ]));
+
+        $this->assertSame(
+            ['exelearning_teacher_mode_visible' => '1', 'title' => 'Course'],
+            $entity->data
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public function createdMediaProvider(): array
+    {
+        return [
+            'course' => ['course.elpx'],
+            'other file type' => ['photo.png'],
+            'no stored file' => [''],
+        ];
+    }
+
+    public function testUpdatingAMediaKeepsItsExtractionData(): void
+    {
+        $data = [
+            'exelearning_extracted_hash' => 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
+            'exelearning_processed' => '1',
+        ];
+        $entity = new FakeMediaEntity('course.elpx', 43, $data);
+        $module = new TestableModule();
+
+        $module->handleMediaHydrate(new Event('api.hydrate.post', null, [
+            'entity' => $entity,
+            'request' => new FakeApiRequest([], Request::UPDATE),
+        ]));
+
+        $this->assertSame($data, $entity->data);
+    }
+
+    public function testAMediaWhoseDataIsATextKeepsIt(): void
+    {
+        $entity = new FakeMediaEntity('course.elpx', 44, 'text');
+        $module = new TestableModule();
+
+        $module->handleMediaHydrate(new Event('api.hydrate.post', null, [
+            'entity' => $entity,
+            'request' => new FakeApiRequest([], Request::CREATE),
+        ]));
+        $this->assertSame('text', $entity->data);
+
+        $module->handleMediaHydrate(new Event('api.hydrate.post', null, [
+            'entity' => $entity,
+            'request' => new FakeApiRequest(['exelearning_teacher_mode_visible' => '1']),
+        ]));
+        $this->assertSame(['text', 'exelearning_teacher_mode_visible' => '1'], $entity->data);
     }
 
     public function testHandleMediaHydrateNoLongerClaimsPlainZipUploads(): void
