@@ -10,7 +10,7 @@ use ZipArchive;
  *
  * Replaces blind ZipArchive::extractTo() — which is not a guaranteed security
  * boundary across libzip builds — with an entry-by-entry extractor that:
- *  - rejects zip-slip entries (traversal, absolute, backslash, stream-wrapper),
+ *  - rejects zip-slip entries (traversal, absolute, backslash, drive, NUL, stream-wrapper),
  *  - confines every write inside the destination directory,
  *  - caps the folders it creates, and
  *  - caps the entry count and the *actual* decompressed byte count to defuse
@@ -40,6 +40,10 @@ final class ZipSafety
             return true;
         }
         if (strpos($name, '/') === 0) {
+            return true;
+        }
+        // A Windows drive, and a NUL byte, where some systems cut the name.
+        if (preg_match('#^[a-zA-Z]:|\x00#', $name)) {
             return true;
         }
         if (preg_match('#^[a-zA-Z][a-zA-Z0-9+.-]*://#', $name)) {
@@ -74,9 +78,10 @@ final class ZipSafety
         $normalized = str_replace('\\', '/', $name);
         $slash = strrpos($normalized, '/');
         $basename = $slash === false ? $normalized : substr($normalized, $slash + 1);
-        $lower = strtolower($basename);
-        // Strip trailing dots/whitespace that some servers ignore.
-        $stripped = rtrim($lower, " \t\n\r\0\x0B.");
+        // Strip trailing dots/whitespace that some servers ignore, and the suffix
+        // that on Windows names the file itself: "shell.php::$DATA" is shell.php.
+        $stripped = rtrim(strtolower($basename), " \t\n\r\0\x0B.");
+        $stripped = rtrim(preg_replace('/::\$data$/', '', $stripped), " \t\n\r\0\x0B.:");
 
         // Server-configuration files that must never be extracted.
         $forbiddenBasenames = [
@@ -84,6 +89,9 @@ final class ZipSafety
             '.htpasswd',
             '.user.ini',
             'php.ini',
+            'php5.ini',
+            'php7.ini',
+            'php8.ini',
             'web.config',
         ];
         if (in_array($stripped, $forbiddenBasenames, true)) {
@@ -92,10 +100,11 @@ final class ZipSafety
 
         // PHP-capable extensions are dangerous in any position of the name.
         $phpFamily = [
-            'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtm', 'phtml', 'phps', 'phpt',
+            'php', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8', 'pht', 'phtm', 'phtml', 'phps', 'phpt',
             'phar', 'shtml',
         ];
-        foreach (explode('.', $stripped) as $part) {
+        // The first part is the name itself: a page titled "PHP" is html/php.html.
+        foreach (array_slice(explode('.', $stripped), 1) as $part) {
             if (in_array(trim($part), $phpFamily, true)) {
                 return true;
             }
@@ -104,7 +113,10 @@ final class ZipSafety
         // Other server-executable extensions are matched as the final extension only.
         $finalExtensions = array_merge(
             $phpFamily,
-            ['cgi', 'pl', 'py', 'asp', 'aspx', 'jsp', 'jspx']
+            [
+                'cgi', 'fcgi', 'pl', 'py', 'asp', 'aspx', 'ashx', 'asmx', 'asa', 'cshtml', 'vbhtml', 'svc',
+                'jsp', 'jspx', 'shtm', 'stm',
+            ]
         );
         $dot = strrpos($stripped, '.');
         if ($dot !== false) {
