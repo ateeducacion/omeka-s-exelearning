@@ -63,6 +63,9 @@ class ModuleTest extends TestCase
         $this->assertIsArray($config);
         $this->assertArrayHasKey('controllers', $config);
         $this->assertArrayHasKey('router', $config);
+        $routes = $config['router']['routes'];
+        $this->assertArrayNotHasKey('exelearning-preview', $routes);
+        $this->assertArrayNotHasKey('preview-session', $routes['exelearning-api']['child_routes']);
     }
 
     public function testRendererIsRegisteredWhereOmekaResolvesTheRendererColumn(): void
@@ -448,6 +451,8 @@ class ModuleTest extends TestCase
         $this->assertSame([
             'Omeka\Api\Adapter\MediaAdapter::api.hydrate.post',
             'Omeka\Api\Adapter\MediaAdapter::api.create.post',
+            'Omeka\Api\Adapter\ItemAdapter::api.create.post',
+            'Omeka\Api\Adapter\ItemAdapter::api.update.post',
             'Omeka\Entity\Media::entity.remove.post',
             'Omeka\Controller\Admin\Media::view.show.after',
             '*::view.layout',
@@ -955,6 +960,38 @@ class ModuleTest extends TestCase
         $this->assertNull($entity->renderer);
     }
 
+    public function testItemUploadsAreProcessedOnceBeforeFirstView(): void
+    {
+        $elp = new FakeElpFileService(null, false, false, false);
+        $module = new TestableModule(new TestServiceLocator([
+            'Omeka\Logger' => new Logger(),
+            'Omeka\ApiManager' => new FakeApiManager($this->makeMedia('course.elpx', 12)),
+            ElpFileService::class => $elp,
+        ]));
+        $item = new class {
+            public array $media = [];
+            public function getMedia(): array
+            {
+                return $this->media;
+            }
+        };
+        $item->media[] = new FakeMediaEntity('unrelated.png');
+        foreach ([[], ['exelearning_processed' => '1'], ['exelearning_extracted_hash' => 'old'],
+            ['exelearning_process_error' => 'Invalid ZIP']] as $data) {
+            $media = new FakeMediaEntity('course.elpx', 12, $data);
+            $media->setRenderer('exelearning_renderer');
+            $item->media[] = $media;
+        }
+        $module->handleItemSave(new Event('api.update.post', null, [
+            'request' => new FakeApiRequest([]),
+        ]));
+        $module->handleItemSave(new Event('api.create.post', null, [
+            'request' => new FakeApiRequest(['o:media' => [['o:ingester' => 'upload']]]),
+            'response' => new FakeApiResponse($item),
+        ]));
+        $this->assertSame(1, $elp->processCalls);
+    }
+
     public function testHandleMediaCreateProcessesTheUploadedFile(): void
     {
         $media = $this->makeMedia('course.elpx', 12);
@@ -1202,23 +1239,18 @@ class ModuleTest extends TestCase
         $this->assertStringContainsString('Open styles page', $html);
     }
 
-    /**
-     * The complementary branch (bundle present -> empty string) would need a
-     * real dist/static/ in the checkout. Fabricating one risks deleting a
-     * developer's actual build in tearDown, so it is left to the packaging
-     * checks in `make package` instead. See ADR-28-01 and ADR-32-01.
-     */
-    public function testRenderEditorStatusSectionWarnsWhenTheBundleIsMissing(): void
+    public function testRenderEditorStatusSectionExplainsTheCompatibilityRequirement(): void
     {
-        if (\ExeLearning\Service\EditorBundle::isAvailable()) {
-            $this->markTestSkipped('This checkout has a built editor bundle; nothing to warn about.');
-        }
-
         $module = new TestableModule();
         $html = $module->callRenderEditorStatusSection(new PhpRenderer());
 
+        if (\ExeLearning\Service\EditorBundle::isAvailable()) {
+            $this->assertSame('', $html);
+            return;
+        }
         $this->assertStringContainsString('exelearning-editor-status', $html);
-        $this->assertStringContainsString('does not include the embedded editor', $html);
+        $this->assertStringContainsString('embedded editor with isolated preview', $html);
+        $this->assertStringContainsString('make build-editor', $html);
     }
 
     public function testHandleConfigFormPersistsSanitizedValues(): void

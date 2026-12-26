@@ -118,11 +118,9 @@
             if (event.source !== state.el.contentWindow) return;
             if (event.origin !== window.location.origin) return;
             var data = event.data || {};
-            // Only the bridge's own signal is safe: it is posted right before
-            // the bridge starts listening for OMEKA_REQUEST_EXPORT. The editor
-            // emits DOCUMENT_LOADED earlier, while the .elpx is still
-            // importing, and an export requested then is dropped.
-            if (data.type === 'exelearning-bridge-ready') {
+            if (data.type === 'DOCUMENT_LOAD_ERROR' || (data.type === 'DOCUMENT_LOADED' && data.projectImported !== true)) {
+                settleIframe(state, false, new Error('Project import failed'));
+            } else if (data.type === 'DOCUMENT_LOADED') {
                 settleIframe(state, true);
             }
         };
@@ -133,14 +131,14 @@
         state.el.addEventListener('error', state.errorHandler);
         state.timer = setTimeout(function() {
             settleIframe(state, false, new Error('export iframe timeout'));
-        }, 60000);
+        }, 120000);
         document.body.appendChild(state.el);
         return state;
     }
 
     function ensureIframe(mediaId) {
         // Reuse the same readiness promise while the iframe is loading: two
-        // downloads started together must wait for the same bridge-ready.
+        // downloads started together must wait for the same project import.
         if (iframeState && iframeState.mediaId === mediaId) {
             return iframeState.promise;
         }
@@ -203,7 +201,7 @@
         if (!requestId || !pendingExports[requestId]) return;
         var pending = pendingExports[requestId];
 
-        if (data.type === 'OMEKA_EXPORT_FILE') {
+        if (data.type === 'EXPORT_FILE') {
             if (!isExportBytes(data.bytes)) {
                 delete pendingExports[requestId];
                 if (pending.timer !== null) clearTimeout(pending.timer);
@@ -215,7 +213,7 @@
             pending.resolve({ bytes: data.bytes, filename: data.filename, mimeType: data.mimeType });
             return;
         }
-        if (data.type === 'OMEKA_REQUEST_EXPORT_ERROR') {
+        if (data.type === 'REQUEST_EXPORT_ERROR') {
             delete pendingExports[requestId];
             if (pending.timer !== null) clearTimeout(pending.timer);
             pending.reject(new Error(data.error || 'Export failed'));
@@ -251,7 +249,7 @@
             // The export iframe is same-origin; target it explicitly rather
             // than '*' so the request can never reach a cross-origin document.
             state.el.contentWindow.postMessage(
-                { type: 'OMEKA_REQUEST_EXPORT', requestId: requestId, data: { format: format } },
+                { type: 'REQUEST_EXPORT', requestId: requestId, data: { format: format } },
                 window.location.origin
             );
         });
@@ -340,49 +338,6 @@
             .finally(function() {
                 endBusy(container);
             });
-    }
-
-    /**
-     * Point the package's own "Download .elpx" button at the original upload.
-     *
-     * The download-source-file iDevice's inline onclick calls the content's
-     * global downloadElpx(), which refetches every file of the package and
-     * rebuilds the ZIP in the browser. That is slow and memory-hungry, drops
-     * content.xml in packages exported before eXeLearning #2196, and hangs at
-     * "Processing... 100%" under the content CSP in versions without the
-     * worker fallback (exelearning/exelearning#2488). The original .elpx is
-     * the same project and the toolbar already offers it, so serve that.
-     *
-     * Only while the .elpx format is offered in this viewer's toolbar, and
-     * only while the viewer iframe is same-origin (see ExeLearningRenderer).
-     * With an opaque-origin sandbox the access throws and the package keeps
-     * its own download.
-     *
-     * @param {HTMLIFrameElement} frame
-     */
-    function routeContentDownload(frame) {
-        if (!frame || frame.tagName !== 'IFRAME' || !frame.classList.contains('exelearning-iframe')) {
-            return;
-        }
-        var viewer = frame.closest('.exelearning-viewer');
-        var container = viewer && viewer.querySelector('.exelearning-download[data-elp-url]');
-        var elpxItem = container
-            && container.querySelector('[data-format="elpx"]:not(.exelearning-download__item--disabled)');
-        if (!elpxItem) {
-            return;
-        }
-        var suffix = elpxItem.getAttribute('data-suffix') || '.elpx';
-        try {
-            var win = frame.contentWindow;
-            if (!win || typeof win.downloadElpx !== 'function') {
-                return;
-            }
-            win.downloadElpx = function() {
-                return downloadOriginalElpx(container, suffix);
-            };
-        } catch (e) {
-            // Cross-origin frame: leave the package's own download in place.
-        }
     }
 
     function showStatus(container, message) {
@@ -488,7 +443,10 @@
         preparation
             .then(function(state) { return requestExport(format, state); })
             .then(function(result) {
-                var mime = result.mimeType || (format === 'epub3' ? 'application/epub+zip' : 'application/zip');
+                var mime = result.mimeType;
+                if (!mime || mime === 'application/octet-stream') {
+                    mime = format === 'epub3' ? 'application/epub+zip' : 'application/zip';
+                }
                 var blob = new Blob([result.bytes], { type: mime });
                 triggerDownload(blob, slug + suffix);
             })
@@ -515,20 +473,11 @@
     }
 
     function init() {
-        // Frames that finished loading before this ran (every page the viewer
-        // navigates to later is caught by the capturing load listener below).
-        document.querySelectorAll('iframe.exelearning-iframe').forEach(routeContentDownload);
         document.addEventListener('click', onClick);
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') closeAllMenus();
         });
     }
-
-    // `load` does not bubble, but it is dispatched through the capture phase,
-    // so one listener sees every viewer iframe, including later navigations.
-    document.addEventListener('load', function(event) {
-        routeContentDownload(event.target);
-    }, true);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

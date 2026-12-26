@@ -91,6 +91,18 @@ return [
                     ],
                 ],
             ],
+            'exelearning-viewer' => [
+                'type' => Segment::class,
+                'options' => [
+                    'route' => '/exelearning/viewer/:hash',
+                    'constraints' => ['hash' => '[a-f0-9]{40}'],
+                    'defaults' => [
+                        '__NAMESPACE__' => 'ExeLearning\Controller',
+                        'controller' => 'Content',
+                        'action' => 'viewer',
+                    ],
+                ],
+            ],
             // Public anonymous export bootstrap. Hidden iframe loaded by the
             // download split-button JS — no admin auth, export-only.
             'exelearning-export' => [

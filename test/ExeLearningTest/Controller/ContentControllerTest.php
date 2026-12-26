@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ExeLearningTest\Controller;
 
 use ExeLearning\Controller\ContentController;
+use Laminas\Http\PhpEnvironment\Response;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -17,12 +18,28 @@ class ContentControllerTest extends TestCase
 {
     private ContentController $controller;
     private string $testBasePath;
+    private string $body;
 
     protected function setUp(): void
     {
         $this->testBasePath = sys_get_temp_dir() . '/exelearning-test-' . uniqid();
         mkdir($this->testBasePath, 0755, true);
         $this->controller = new ContentController($this->testBasePath);
+    }
+
+    private function serve(): Response
+    {
+        ob_start();
+        try {
+            $response = $this->controller->serveAction();
+            $this->body = ob_get_contents() . $response->getContent();
+            if (ob_get_length() > 0) {
+                $this->assertTrue($response->headersSent);
+            }
+            return $response;
+        } finally {
+            ob_end_clean();
+        }
     }
 
     protected function tearDown(): void
@@ -38,7 +55,7 @@ class ContentControllerTest extends TestCase
         $files = array_diff(scandir($dir), ['.', '..']);
         foreach ($files as $file) {
             $path = $dir . '/' . $file;
-            is_dir($path) ? $this->removeDirectory($path) : unlink($path);
+            !is_link($path) && is_dir($path) ? $this->removeDirectory($path) : unlink($path);
         }
         rmdir($dir);
     }
@@ -94,22 +111,22 @@ class ContentControllerTest extends TestCase
         $this->assertNull($result);
     }
 
-    public function testSanitizePathNormalizesBackslashes(): void
+    public function testSanitizePathRejectsBackslashes(): void
     {
         $result = $this->callProtectedMethod($this->controller, 'sanitizePath', ['css\\styles.css']);
-        $this->assertEquals('css/styles.css', $result);
+        $this->assertNull($result);
     }
 
-    public function testSanitizePathRemovesNullBytes(): void
+    public function testSanitizePathRejectsNullBytes(): void
     {
         $result = $this->callProtectedMethod($this->controller, 'sanitizePath', ["css\0/styles.css"]);
-        $this->assertEquals('css/styles.css', $result);
+        $this->assertNull($result);
     }
 
-    public function testSanitizePathWithUrlEncodedPath(): void
+    public function testSanitizePathDoesNotDecodeRouteParametersTwice(): void
     {
         $result = $this->callProtectedMethod($this->controller, 'sanitizePath', ['css%2Fstyles.css']);
-        $this->assertEquals('css/styles.css', $result);
+        $this->assertSame('css%2Fstyles.css', $result);
     }
 
     public function testSanitizePathWithDeepPath(): void
@@ -343,7 +360,7 @@ class ContentControllerTest extends TestCase
         return $directives;
     }
 
-    public function testCspAllowsIdevicePlayerScriptsAndEmbeds(): void
+    public function testCspAllowsPlayerScriptsButKeepsProviderFramesOnTheHost(): void
     {
         $directives = $this->htmlCspDirectives();
 
@@ -358,8 +375,7 @@ class ContentControllerTest extends TestCase
         ] as $origin) {
             $this->assertContains($origin, $directives['script-src']);
         }
-        // The players then embed a frame, show a poster and stream media.
-        $this->assertContains('https:', $directives['frame-src']);
+        $this->assertSame(["'self'"], $directives['frame-src']);
         $this->assertContains('https:', $directives['img-src']);
         $this->assertContains('https:', $directives['media-src']);
     }
@@ -422,7 +438,7 @@ class ContentControllerTest extends TestCase
 
     public function testSanitizePathWithEncodedDoubleDot(): void
     {
-        $result = $this->callProtectedMethod($this->controller, 'sanitizePath', ['%2e%2e/etc/passwd']);
+        $result = $this->callProtectedMethod($this->controller, 'sanitizePath', [rawurldecode('%2e%2e/etc/passwd')]);
         $this->assertNull($result);
     }
 
@@ -434,7 +450,7 @@ class ContentControllerTest extends TestCase
     {
         $this->controller->setRouteParams(['hash' => 'invalid', 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
         $this->assertStringContainsString('Invalid content identifier', $response->getContent());
@@ -444,7 +460,7 @@ class ContentControllerTest extends TestCase
     {
         $this->controller->setRouteParams(['hash' => '', 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
     }
@@ -454,7 +470,7 @@ class ContentControllerTest extends TestCase
         $hash = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
         $this->controller->setRouteParams(['hash' => $hash, 'file' => '../../../etc/passwd']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
         $this->assertStringContainsString('Invalid file path', $response->getContent());
@@ -469,7 +485,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'nonexistent.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
         $this->assertStringContainsString('File not found', $response->getContent());
@@ -484,7 +500,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('text/html', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -501,7 +517,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'css/styles.css']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('text/css', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -516,7 +532,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'js/script.js']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('javascript', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -532,7 +548,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'images/test.png']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('image/png', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -548,7 +564,7 @@ class ContentControllerTest extends TestCase
         // Don't pass file param
         $this->controller->setRouteParams(['hash' => $hash]);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('Default', $response->getContent());
@@ -563,7 +579,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $headers = $response->getHeaders();
         $this->assertNotNull($headers->get('X-Frame-Options'));
@@ -580,7 +596,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'test.css']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $cacheControl = $response->getHeaders()->get('Cache-Control')->getFieldValue();
         $this->assertStringContainsString('public', $cacheControl);
@@ -597,7 +613,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'test.txt']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $contentLength = $response->getHeaders()->get('Content-Length')->getFieldValue();
         $this->assertEquals(strlen($content), (int) $contentLength);
@@ -612,7 +628,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'data.xyz']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('application/octet-stream', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -627,7 +643,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
     }
@@ -640,7 +656,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'subdir']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
     }
@@ -652,7 +668,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'index.html']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(404, $response->getStatusCode());
     }
@@ -701,7 +717,7 @@ class ContentControllerTest extends TestCase
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'evil.svg']);
 
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertStringContainsString('image/svg+xml', $response->getHeaders()->get('Content-Type')->getFieldValue());
@@ -719,9 +735,169 @@ class ContentControllerTest extends TestCase
         file_put_contents($hashDir . '/p.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
 
         $this->controller->setRouteParams(['hash' => $hash, 'file' => 'p.png']);
-        $response = $this->controller->serveAction();
+        $response = $this->serve();
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertNull($response->getHeaders()->get('Content-Security-Policy'));
+    }
+
+    public function testOnlyEmbeddedWebsitesCanHaveAnOpaqueParent(): void
+    {
+        foreach (['index.html', 'html/page.html', 'content/resources/site/index.html'] as $file) {
+            $headers = new \Laminas\Http\Headers();
+            $this->callProtectedMethod($this->controller, 'addSecurityHeaders', [$headers, 'text/html', '', $file]);
+            $csp = $headers->get('Content-Security-Policy')->getFieldValue();
+            $embedded = $file === 'content/resources/site/index.html';
+            $this->assertSame($embedded, $headers->get('X-Frame-Options') === null);
+            $this->assertSame(!$embedded, str_contains($csp, "frame-ancestors 'self'"));
+            $this->assertStringContainsString('sandbox allow-scripts allow-forms allow-downloads;', $csp);
+        }
+    }
+
+    public function testDocumentAndDetachedViewerKeepScriptsIsolated(): void
+    {
+        $hash = str_repeat('c', 40);
+        $dir = "$this->testBasePath/$hash";
+        mkdir("$dir/html", 0700, true);
+        $html = '<!doctype html><html><head><script>window.course = 1</script></head>' . str_repeat('x', 8192);
+        file_put_contents("$dir/index.html", $html);
+        file_put_contents("$dir/html/lesson.html", $html);
+        $this->controller->getRequest()->getUri()->setPath("/scope/exelearning/content/$hash/html/lesson.html");
+        $this->controller->setRouteParams(['hash' => $hash, 'file' => 'html/lesson.html']);
+        $this->controller->setQueryParams(['exe-teacher' => '1']);
+        $response = $this->serve();
+        $headers = $response->getHeaders();
+        $csp = $headers->get('Content-Security-Policy')->getFieldValue();
+        $this->assertStringContainsString('sandbox allow-scripts allow-forms allow-downloads;', $csp);
+        $this->assertStringNotContainsString('allow-same-origin', $csp);
+        $this->assertStringContainsString("connect-src 'self' http://localhost/scope/exelearning/content/$hash/", $csp);
+        $this->assertSame('no-store', $headers->get('Cache-Control')->getFieldValue());
+        $this->assertSame('no-referrer', $headers->get('Referrer-Policy')->getFieldValue());
+        $this->assertSame((string) strlen($this->body), $headers->get('Content-Length')->getFieldValue());
+        $this->assertStringStartsWith('<!doctype html><html><head><script src="../../../../modules/ExeLearning/', $this->body);
+        $this->assertMatchesRegularExpression('~exe-external-media-child.min.js\?v=\d+"></script><script>window.course~', $this->body);
+        $this->assertStringEndsWith(str_repeat('x', 8192), $this->body);
+        $this->controller->getRequest()->setMethod('HEAD');
+        $this->assertSame($headers->get('Content-Length')->getFieldValue(), $this->serve()->getHeaders()->get('Content-Length')->getFieldValue());
+        $this->assertSame('', $this->body);
+        $view = $this->controller->viewerAction();
+        $this->assertTrue($view->isTerminal());
+        $this->assertSame('exelearning/viewer', $view->getTemplate());
+        $this->assertTrue($view->getVariable('teacher'));
+        $this->assertSame($hash, $view->getVariable('hash'));
+        $this->controller->setRouteParams(['hash' => '../']);
+        $this->assertSame(404, $this->controller->viewerAction()->getStatusCode());
+    }
+
+    public function testMediaRangesAndValidators(): void
+    {
+        $hash = str_repeat('b', 40);
+        mkdir("$this->testBasePath/$hash");
+        file_put_contents("$this->testBasePath/$hash/movie.mp4", '0123456789');
+        $this->controller->setRouteParams(['hash' => $hash, 'file' => 'movie.mp4']);
+        $request = $this->controller->getRequest();
+        $request->setServer(['HTTP_RANGE' => 'bytes=2-5']);
+        $response = $this->serve();
+        $headers = $response->getHeaders();
+        $this->assertSame(206, $response->getStatusCode());
+        $this->assertSame('2345', $this->body);
+        $this->assertSame('bytes 2-5/10', $headers->get('Content-Range')->getFieldValue());
+        $this->assertSame('4', $headers->get('Content-Length')->getFieldValue());
+        $this->assertSame('*', $headers->get('Access-Control-Allow-Origin')->getFieldValue());
+        $this->assertNull($headers->get('Access-Control-Allow-Credentials'));
+        $tag = $headers->get('ETag')->getFieldValue();
+        $request->setServer(['HTTP_IF_NONE_MATCH' => 'W/' . $tag, 'HTTP_RANGE' => 'bytes=1-2']);
+        $this->assertSame(304, $this->serve()->getStatusCode());
+        $this->assertSame('', $this->body);
+        $request->setServer(['HTTP_IF_RANGE' => '"different"', 'HTTP_RANGE' => 'bytes=1-2']);
+        $this->assertSame(200, $this->serve()->getStatusCode());
+        $this->assertSame('0123456789', $this->body);
+        $request->setServer(['HTTP_IF_RANGE' => $tag, 'HTTP_RANGE' => 'bytes=10-']);
+        $response = $this->serve();
+        $this->assertSame(416, $response->getStatusCode());
+        $this->assertSame('bytes */10', $response->getHeaders()->get('Content-Range')->getFieldValue());
+        $this->assertSame('', $this->body);
+        $request->setMethod('HEAD');
+        $this->assertSame('10', $this->serve()->getHeaders()->get('Content-Length')->getFieldValue());
+        $this->assertSame('', $this->body);
+        $request->setMethod('POST');
+        $this->assertSame(405, $this->serve()->getStatusCode());
+    }
+
+    public function testContainmentUsesTheWholeDirectoryAndNamesStayDistinct(): void
+    {
+        $hash = str_repeat('a', 40);
+        $dir = "$this->testBasePath/$hash";
+        mkdir($dir);
+        mkdir($dir . '-other');
+        file_put_contents($dir . '-other/outside', 'sibling');
+        symlink($dir . '-other/outside', "$dir/link");
+        $this->controller->setRouteParams(['hash' => $hash, 'file' => 'link']);
+        $this->assertSame(404, $this->serve()->getStatusCode());
+        file_put_contents("$dir/a+b.mjs", 'plus');
+        file_put_contents("$dir/a b.mjs", 'space');
+        $this->controller->setRouteParams(['hash' => $hash, 'file' => 'a+b.mjs']);
+        $response = $this->serve();
+        $this->assertSame('plus', $this->body);
+        $this->assertSame('application/javascript', $response->getHeaders()->get('Content-Type')->getFieldValue());
+        $this->controller->setRouteParams(['hash' => $hash, 'file' => 'a%20b.mjs']);
+        $this->assertSame(404, $this->serve()->getStatusCode());
+
+        if (DIRECTORY_SEPARATOR === '/') {
+            file_put_contents("$dir/what?.txt", 'legacy');
+            $this->controller->setRouteParams(['hash' => $hash, 'file' => rawurldecode('what%3F.txt')]);
+            $this->assertSame(200, $this->serve()->getStatusCode());
+            $this->assertSame('legacy', $this->body);
+            $this->controller->setRouteParams(['hash' => $hash, 'file' => 'what%3F.txt']);
+            $this->assertSame(404, $this->serve()->getStatusCode());
+        }
+    }
+
+    public function testWindowsSegmentsRejectDeviceNamesAndAliases(): void
+    {
+        foreach (['NUL', 'con.txt', 'AUX', 'prn', 'LPT².mp3', 'com9', 'a.', 'a ', 'a:b', 'a?', 'a*'] as $name) {
+            $this->assertFalse($this->callProtectedMethod($this->controller, 'isWindowsFilename', [$name]), $name);
+        }
+        foreach (['prueba 1.txt', 'com10', 'concierto.ogg', 'áéíóú+1.mjs'] as $name) {
+            $this->assertTrue($this->callProtectedMethod($this->controller, 'isWindowsFilename', [$name]), $name);
+        }
+    }
+
+    public function testPackageRootRedirectsAndAnExistingBridgeIsPreserved(): void
+    {
+        $hash = str_repeat('d', 40);
+        mkdir("$this->testBasePath/$hash");
+        $html = '<head><script src="libs/exe-external-media-child.min.js"></script></head>';
+        file_put_contents("$this->testBasePath/$hash/index.html", $html);
+        $uri = $this->controller->getRequest()->getUri();
+        $uri->setPath("/scope/exelearning/content/$hash");
+        $this->controller->setRouteParams(['hash' => $hash]);
+        $redirect = $this->serve();
+        $this->assertSame(302, $redirect->getStatusCode());
+        $this->assertSame("$hash/index.html", $redirect->getHeaders()->get('Location')->getFieldValue());
+        $uri->setPath("/scope/exelearning/content/$hash/index.html");
+        $response = $this->serve();
+        $this->assertSame($html, $this->body);
+        $csp = $response->getHeaders()->get('Content-Security-Policy')->getFieldValue();
+        $this->assertStringContainsString('sandbox allow-scripts', $csp);
+    }
+
+    public function testMediaValidatorsAreScopedToThePublishedHash(): void
+    {
+        $old = sha1('prior');
+        $new = sha1('after');
+        foreach ([$old => 'prior', $new => 'after'] as $hash => $content) {
+            mkdir("$this->testBasePath/$hash");
+            file_put_contents("$this->testBasePath/$hash/track.ogg", $content);
+        }
+        $this->controller->setRouteParams(['hash' => $old, 'file' => 'track.ogg']);
+        $tag = $this->serve()->getHeaders()->get('ETag')->getFieldValue();
+        $this->assertSame('prior', $this->body);
+        $this->controller->getRequest()->setServer(['HTTP_IF_NONE_MATCH' => $tag]);
+        $this->controller->setRouteParams(['hash' => $new, 'file' => 'track.ogg']);
+        $response = $this->serve();
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertNotSame($tag, $response->getHeaders()->get('ETag')->getFieldValue());
+        $this->assertSame('after', $this->body);
     }
 }

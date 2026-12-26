@@ -59,7 +59,7 @@ jobs:
       # === CACHING ===
       - name: Get Composer cache directory
         id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer dependencies
         uses: actions/cache@v6
@@ -98,16 +98,18 @@ jobs:
       - name: Add coverage to job summary
         if: always() && matrix.php-version == '8.3'
         run: |
-          echo "## 📊 Code Coverage" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f artifacts/coverage/coverage.txt ]; then
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            grep -E "^\s*(Classes|Methods|Lines):" artifacts/coverage/coverage.txt >> $GITHUB_STEP_SUMMARY \
-              || echo "No coverage data" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Coverage report not generated" >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## 📊 Code Coverage"
+            echo ""
+            if [ -f artifacts/coverage/coverage.txt ]; then
+              echo '```'
+              grep -E "^\s*(Classes|Methods|Lines):" artifacts/coverage/coverage.txt \
+                || echo "No coverage data"
+              echo '```'
+            else
+              echo "⚠️ Coverage report not generated"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # === COVERAGE PUBLISHING ===
       # OIDC, not a token: no CODECOV_TOKEN secret is configured, and uploads
@@ -150,3 +152,15 @@ jobs:
 
       - name: Run JavaScript tests
         run: make test-js
+
+      - name: Check out the reviewed editor modules
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning
+          ref: f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b
+          path: .cache/editor-source
+          persist-credentials: false
+          sparse-checkout: public/app/embedding
+
+      - name: Verify the editor client and Playground reader
+        run: make verify-reader EDITOR_SOURCE_DIR=.cache/editor-source

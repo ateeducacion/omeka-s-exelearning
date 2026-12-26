@@ -15,8 +15,7 @@ namespace ExeLearning\Service;
  */
 class EditorBundle
 {
-    /** Asset directories, at least one of which a valid bundle must contain. */
-    const ASSET_DIRS = ['app', 'libs', 'files'];
+    public const UNAVAILABLE_MESSAGE = 'Editing requires an embedded editor with isolated preview. Install a compatible module package or build a matching editor with "make build-editor".'; // @translate
 
     /**
      * Get the bundled editor directory path.
@@ -26,24 +25,18 @@ class EditorBundle
         return static::getModuleDir() . '/dist/static';
     }
 
-    /**
-     * Whether a valid editor bundle is available.
-     *
-     * Requires a readable index.html plus at least one of the expected asset
-     * directories, so a stray or truncated dist/static/ is rejected.
-     */
+    // Older builds also had an index and assets but ran previews on the Omeka origin.
+    // The release build verifies the exact player version before packaging.
     public static function isAvailable(): bool
     {
         $path = static::getPath();
-        if (!is_readable($path . '/index.html')) {
-            return false;
-        }
-        foreach (self::ASSET_DIRS as $dir) {
-            if (is_dir($path . '/' . $dir)) {
-                return true;
+        foreach (['/index.html', '/app/preview.html'] as $entry) {
+            $file = $path . $entry;
+            if (!is_file($file) || !is_readable($file) || !filesize($file)) {
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
     /**

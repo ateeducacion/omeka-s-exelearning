@@ -306,6 +306,11 @@ class Module extends AbstractModule
             [$this, 'handleMediaCreate']
         );
 
+        // ItemAdapter hydrates nested uploads directly, without a media api.create.post.
+        foreach (['api.create.post', 'api.update.post'] as $event) {
+            $sharedEventManager->attach('Omeka\Api\Adapter\ItemAdapter', $event, [$this, 'handleItemSave']);
+        }
+
         // Clean up extracted content when a media is removed. This is the
         // Doctrine lifecycle event, not an api.delete.* one, for the same
         // reason Omeka's own core Module attaches deleteMediaFiles() here:
@@ -697,15 +702,31 @@ JS
      */
     public function handleMediaCreate(Event $event)
     {
+        $this->processMedia($event->getParam('response')->getContent()->getId());
+    }
+
+    public function handleItemSave(Event $event): void
+    {
+        if (empty($event->getParam('request')->getContent()['o:media'])) {
+            return;
+        }
+        foreach ($event->getParam('response')->getContent()->getMedia() as $media) {
+            if ($media->getRenderer() !== 'exelearning_renderer') {
+                continue;
+            }
+            $data = $media->getData();
+            if (empty($data['exelearning_processed']) && empty($data['exelearning_extracted_hash'])
+                && empty($data['exelearning_process_error'])
+            ) {
+                $this->processMedia($media->getId());
+            }
+        }
+    }
+
+    private function processMedia(int $mediaId): void
+    {
         $services = $this->getServiceLocator();
         $logger = $services->get('Omeka\Logger');
-
-        $response = $event->getParam('response');
-        $entity = $response->getContent();
-
-        // The api.create.post event provides an Entity, not a Representation.
-        // Convert to Representation via API read for consistent method calls.
-        $mediaId = $entity->getId();
         $logger->info(sprintf('ExeLearning: handleMediaCreate called for media %d', $mediaId));
 
         try {
@@ -877,10 +898,7 @@ JS
     /**
      * Warn when the bundled editor is missing.
      *
-     * The editor ships inside the module package (ADR-28-01), so in a normal
-     * installation there is nothing to show or do here; the section only
-     * appears when the bundle is absent (e.g. a development checkout that has
-     * not run `make build-editor`).
+     * Explain why a missing or incompatible editor cannot be used (ADR-28-01).
      *
      * @param PhpRenderer $renderer
      * @return string
@@ -899,10 +917,7 @@ JS
         $html .= '<legend>' . $renderer->escapeHtml($translate('Embedded Editor')) . '</legend>';
         $html .= '<div class="field"><div class="field-meta"></div><div class="inputs">';
         $html .= '<p><span style="color: #dc3232;">&#10007;</span> ';
-        $html .= $renderer->escapeHtml($translate(
-            'This installation does not include the embedded editor, so editing eXeLearning content is disabled.'
-            . ' Official release packages include it; development checkouts must build it with "make build-editor".'
-        ));
+        $html .= $renderer->escapeHtml($translate(EditorBundle::UNAVAILABLE_MESSAGE));
         $html .= '</p>';
         $html .= '</div></div>';
         $html .= '</fieldset>';

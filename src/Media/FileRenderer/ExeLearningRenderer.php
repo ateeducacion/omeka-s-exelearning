@@ -75,6 +75,15 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         // Relative path; JS constructs the full URL from window.location so the
         // playground SW scope prefix is always included (PHP cannot see it).
         $contentPath = $this->buildContentPath($hash, $media);
+        $viewerPath = $this->buildContentPath($hash, $media, true);
+        $playground = defined('EXELEARNING_PLAYGROUND') && EXELEARNING_PLAYGROUND;
+        $playgroundAttrs = '';
+        if ($playground) {
+            $mediaId = (int) $media->id();
+            $viewerPath .= (str_contains($viewerPath, '?') ? '&' : '?') . 'media_id=' . $mediaId;
+            $playgroundAttrs = 'data-exe-playground="' . $mediaId . '" ';
+            $playgroundAttrs .= 'data-exe-error="' . $view->escapeHtmlAttr($view->translate('Error loading project. Try again.')) . '" ';
+        }
 
         // Load assets. The toolbar icons come from Omeka's own icon font, which
         // the admin and core themes already load; appending it again is a no-op
@@ -82,6 +91,9 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $view->headLink()->appendStylesheet($view->assetUrl('css/iconfonts.css', 'Omeka'));
         $view->headLink()->appendStylesheet(
             $view->assetUrl('css/exelearning.css', 'ExeLearning')
+        );
+        $view->headScript()->appendFile(
+            $view->assetUrl('js/exe_external_media/exe-external-media-host.min.js', 'ExeLearning')
         );
         $view->headScript()->appendFile(
             $view->assetUrl('js/exelearning-viewer.js', 'ExeLearning')
@@ -95,12 +107,8 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             DownloadFormats::enqueueDownloadAssets($view);
         }
 
-        $iframeId = 'exelearning-iframe-' . $media->id();
-        $viewerId = 'exelearning-viewer-' . $media->id();
-
-        // Build HTML
-        $html = '<div class="exelearning-viewer" id="' . $viewerId . '" ';
-        $html .= 'data-media-id="' . $media->id() . '">';
+        // The same media may appear in several blocks on the page.
+        $html = '<div class="exelearning-viewer" data-media-id="' . (int) $media->id() . '">';
 
         // Toolbar
         $html .= '<div class="exelearning-toolbar">';
@@ -117,15 +125,14 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         // Open in a new window. href is filled in by the inline script below,
         // for the same base-path reason as the iframe src.
         $html .= '<a class="button exelearning-open-tab-btn" ';
-        $html .= 'data-exe-content-path="' . $view->escapeHtmlAttr($contentPath) . '" ';
+        $html .= 'data-exe-content-path="' . $view->escapeHtmlAttr($viewerPath) . '" ';
         $html .= 'target="_blank" rel="noopener noreferrer">';
         $html .= '<span class="o-icon-external" aria-hidden="true"></span>';
         $html .= '<span>' . $view->escapeHtml($view->translate('Open in new window')) . '</span>';
         $html .= '</a>';
 
         // Fullscreen button
-        $html .= '<button type="button" class="button exelearning-fullscreen-btn" ';
-        $html .= 'data-target="' . $iframeId . '">';
+        $html .= '<button type="button" class="button exelearning-fullscreen-btn">';
         $html .= '<span class="o-icon-exelearning-fullscreen" aria-hidden="true"></span>';
         $html .= '<span>' . $view->escapeHtml($view->translate('Fullscreen')) . '</span>';
         $html .= '</button>';
@@ -141,40 +148,17 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $html .= '</div>'; // toolbar-actions
         $html .= '</div>'; // toolbar
 
-        // Iframe — src is set by inline JS so the playground SW scope prefix
-        // from window.location is correctly prepended to the content path.
-        //
-        // TEMPORARY, and not a security boundary. `allow-same-origin` together
-        // with `allow-scripts` on content served from the Omeka origin means
-        // package JavaScript runs *as* that origin: it can reach the session
-        // cookie and issue same-origin requests as whoever is viewing. ZipSafety
-        // guards what may be extracted and the content proxy's CSP is
-        // defence-in-depth, but neither contains this.
-        //
-        // The value is kept because it is what every executing code path
-        // emitted before the renderer became reachable, so this change alters
-        // registration without also altering the security posture, and because
-        // dropping the flag alone does not harden anything — under
-        // `default-src 'self'` an opaque origin cannot load the package's own
-        // assets, so the viewer would simply break.
-        //
-        // PR #21 (feature/secure-iframe-sandbox) replaces this with an
-        // opaque-origin viewer and owns the fix. See ADR-39-02.
-        //
-        // `allow-downloads` lets the package's own "Download .elpx" button
-        // (download-source-file iDevice) save the file it builds; without it
-        // the browser drops the download. It grants nothing a same-origin
-        // frame could not already do, and is what an opaque frame will need.
-        // See ADR-63-01.
-        $html .= '<iframe ';
-        $html .= 'id="' . $iframeId . '" ';
+        // Fullscreen must include the trusted player positioned beside the sandboxed iframe.
+        $html .= '<div class="exelearning-player">';
+        $html .= '<iframe ' . $playgroundAttrs;
+        $html .= 'title="' . $view->escapeHtmlAttr($media->displayTitle()) . '" ';
         $html .= 'data-exe-content-path="' . $view->escapeHtmlAttr($contentPath) . '" ';
         $html .= 'class="exelearning-iframe" ';
         $html .= 'style="width: 100%; height: ' . (int) $config['height'] . 'px; border: none;" ';
-        $html .= 'sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads" ';
+        $html .= 'sandbox="' . ElpFileService::SANDBOX . '" ';
         $html .= 'referrerpolicy="no-referrer" ';
         $html .= 'allowfullscreen>';
-        $html .= '</iframe>';
+        $html .= '</iframe></div>';
 
         // Build content URLs from window.location so the playground service
         // worker scope prefix (/playground/{uuid}/php83/) is included — PHP
@@ -187,17 +171,23 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         $html .= '["/admin/","/s/","/api/"].forEach(function(m){var i=h.indexOf(m);if(i!==-1&&(e===-1||i<e))e=i;});';
         $html .= 'if(e!==-1)b=h.substring(0,e);';
         $html .= 'window.exelearningContentBase=b;';
-        $html .= 'var r=document.getElementById("' . $viewerId . '");';
+        $html .= 'var r=document.currentScript?.closest(".exelearning-viewer");';
         $html .= 'if(!r)return;';
         $html .= 'r.querySelectorAll("[data-exe-content-path]").forEach(function(el){';
         $html .= 'var u=b+el.getAttribute("data-exe-content-path");';
-        $html .= 'if(el.tagName==="IFRAME"){el.src=u;}else{el.href=u;}';
+        // A sandbox navigation bypasses the Service Worker hosting PHP in Playground.
+        $html .= 'if(el.tagName==="A"){el.href=u;}else if(!el.dataset?.exePlayground){el.src=u;}';
         $html .= '});';
         $html .= '})();</script>';
 
         $html .= '</div>'; // exelearning-viewer
 
         return $html;
+    }
+
+    protected function isEditorAvailable(): bool
+    {
+        return EditorBundle::isAvailable();
     }
 
     /**
@@ -210,7 +200,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
      */
     protected function renderEditButton(PhpRenderer $view, MediaRepresentation $media): string
     {
-        if (!EditorBundle::isAvailable()) {
+        if (!$this->isEditorAvailable()) {
             return '';
         }
 
@@ -227,7 +217,7 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
         // button works wherever the media is rendered: the admin media page, a
         // public item or media page, or a site page block.
         $view->headLink()->appendStylesheet($view->assetUrl('css/exelearning-editor.css', 'ExeLearning'));
-        $view->headScript()->appendFile($view->assetUrl('js/exelearning-editor.js', 'ExeLearning'));
+        $view->headScript()->appendFile($view->assetUrl('js/exelearning-editor.js', 'ExeLearning'), 'module');
 
         $html = '<button type="button" class="button exelearning-edit-btn" ';
         $html .= 'onclick="ExeLearningEditor.open(' . (int) $media->id();
@@ -249,6 +239,9 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
             'title' => $view->translate('Edit eXeLearning File'),
             'saving' => $view->translate('Saving...'),
             'saveButton' => $view->translate('Save to Omeka'),
+            'errorLoading' => $view->translate('Error loading project'),
+            'saved' => $view->translate('Saved successfully'),
+            'error' => $view->translate('Error'),
             'savingWait' => $view->translate('Please wait while the file is being saved.'),
             'unsavedChanges' => $view->translate('You have unsaved changes. Are you sure you want to close?'),
             'close' => $view->translate('Close'),
@@ -311,9 +304,9 @@ class ExeLearningRenderer implements FileRendererInterface, MediaRendererInterfa
      * parameter is appended so the teacher-layer selector is available to every viewer;
      * otherwise the default (student) view is served with no parameter.
      */
-    protected function buildContentPath(string $hash, MediaRepresentation $media): string
+    protected function buildContentPath(string $hash, MediaRepresentation $media, bool $viewer = false): string
     {
-        $contentPath = '/exelearning/content/' . $hash . '/index.html';
+        $contentPath = $viewer ? '/exelearning/viewer/' . $hash : '/exelearning/content/' . $hash . '/index.html';
         if ($this->isTeacherModeVisible($media)) {
             $contentPath .= '?exe-teacher=1';
         }
