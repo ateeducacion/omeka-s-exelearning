@@ -39,6 +39,9 @@ return [
             Service\ElpFileService::class => Service\ElpFileServiceFactory::class,
             Service\StylesService::class => Service\StylesServiceFactory::class,
         ],
+        'delegators' => [
+            'Omeka\File\Validator' => [Service\ElpxValidatorDelegatorFactory::class],
+        ],
     ],
 
     'form_elements' => [

@@ -103,7 +103,7 @@ class ZipSafetyTest extends TestCase
     }
 
     /**
-     * The table is corpus/entry-names.json of https://github.com/ateeducacion/elpx-test-corpus, v0.6.0.
+     * The table is corpus/entry-names.json of https://github.com/ateeducacion/elpx-test-corpus, v0.6.1.
      * PATH_TOO_DEEP is left out: extract() limits the folders it creates instead.
      */
     public function testEntryFiltersAgreeWithTheCorpus(): void
