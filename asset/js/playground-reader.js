@@ -1,6 +1,6 @@
 // Omeka S Playground serves PHP through a Service Worker. Only the trusted page
 // can fetch its files. The sandbox receives local documents just as it does in Drive.
-import { readPackage, renderPackage } from './package-reader.js';
+import { readPackage, readPackageResponse, renderPackage } from './package-reader.js';
 
 const root = new URL('../../dist/static/', import.meta.url).href;
 const child = new URL('./exe_external_media/exe-external-media-child.min.js', import.meta.url);
@@ -33,8 +33,7 @@ for (const frame of document.querySelectorAll('iframe[data-exe-playground]')) {
             const url = new URL(path, location.href);
             if (!info.contentPath || !url.pathname.endsWith(info.contentPath)) throw new Error('Unknown project');
             const [bytes, script] = await Promise.all([
-                // A Blob, not a buffer: stored audio and video are parts of it, not copies.
-                get(info.url, signal).then(response => response.blob()),
+                get(info.url, signal).then(response => readPackageResponse(response)),
                 get(child, signal).then(response => response.text()),
             ]);
             const { entries } = await readPackage(bytes);

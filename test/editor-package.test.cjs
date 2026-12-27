@@ -21,6 +21,14 @@ test('release checks require the isolated editor and the same verified player on
     fs.writeFileSync(path.join(editor, 'index.html'), '<!doctype html>');
     assert.throws(check, /preview\.html/);
     fs.writeFileSync(path.join(editor, 'app/preview.html'), '<!doctype html>');
+    assert.throws(check, /embedding\/manifest.json/);
+    const modules = path.join(editor, 'app/embedding');
+    fs.mkdirSync(modules);
+    fs.writeFileSync(path.join(editor, 'app/app.bundle.js'), 'fixture');
+    for (const script of ['EmbeddingClient.js', 'package-reader.min.js']) fs.writeFileSync(path.join(modules, script), 'fixture');
+    fs.writeFileSync(path.join(modules, 'manifest.json'), '{"version":"v4","build":"old","capabilities":["REQUEST_SAVE"]}');
+    assert.throws(check, /OPAQUE_PREVIEW/);
+    fs.writeFileSync(path.join(modules, 'manifest.json'), '{"version":"v4","build":"test","capabilities":["OPEN_FILE","REQUEST_SAVE","CONFIRM_SAVE","REQUEST_EXPORT","PROJECT_IMPORTED","THEME_REGISTRY_OVERRIDE","OPAQUE_PREVIEW"]}');
     check();
 
     const manifest = 'exe-external-media.manifest.json';

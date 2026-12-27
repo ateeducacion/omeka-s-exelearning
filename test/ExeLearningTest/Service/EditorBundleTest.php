@@ -46,6 +46,9 @@ final class EditorBundleTest extends TestCase
         $this->makeBundle(['app']);
         file_put_contents(EditorBundleFixture::getPath() . '/app/preview.html', '<!doctype html>');
 
+        $this->assertFalse(EditorBundleFixture::isAvailable());
+        mkdir(EditorBundleFixture::getPath() . '/app/embedding');
+        file_put_contents(EditorBundleFixture::getPath() . '/app/embedding/manifest.json', '{}');
         $this->assertTrue(EditorBundleFixture::isAvailable());
     }
 

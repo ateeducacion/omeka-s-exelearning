@@ -41,7 +41,6 @@ check-bun:
 
 EDITOR_SUBMODULE_PATH := exelearning
 EDITOR_OUTPUT_DIR := $(CURDIR)/dist/static
-EDITOR_PLAYER_DIR := dist/static/app/common/exe_external_media/dist
 EDITOR_REPO_DEFAULT := https://github.com/exelearning/exelearning.git
 EDITOR_REF_DEFAULT := main
 
@@ -209,8 +208,9 @@ test:
 	@echo "Running unit tests..."
 	@"vendor/bin/phpunit" -c test/phpunit.xml
 
+PLAYER_BUILD_HASH := 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
 verify-player:
-	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
+	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash $(PLAYER_BUILD_HASH)
 
 EDITOR_SOURCE_DIR ?= ../exelearning
 
@@ -265,17 +265,8 @@ test-coverage:
 
 # The editor and published viewer must ship the same verified player.
 check-editor: verify-player
-	@for file in dist/static/index.html dist/static/app/preview.html; do \
-		if [ ! -f "$$file" ] || [ ! -r "$$file" ] || [ ! -s "$$file" ]; then \
-			echo "Missing or invalid $$file. Build a compatible editor with isolated preview." >&2; \
-			exit 1; \
-		fi; \
-	done
-	@cmp -s asset/js/exe_external_media/exe-external-media.manifest.json $(EDITOR_PLAYER_DIR)/exe-external-media.manifest.json || { \
-		echo "The editor and module must use the same external media build." >&2; \
-		exit 1; \
-	}
-	@node asset/js/exe_external_media/verify.mjs $(EDITOR_PLAYER_DIR)
+	@node asset/js/exe_external_media/verify.mjs --editor dist/static --build-hash $(PLAYER_BUILD_HASH)
+	@cmp asset/js/exe_external_media/exe-external-media.manifest.json dist/static/app/common/exe_external_media/dist/exe-external-media.manifest.json
 
 package:
 	@if [ -z "$(VERSION)" ]; then \

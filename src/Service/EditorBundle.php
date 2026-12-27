@@ -30,7 +30,7 @@ class EditorBundle
     public static function isAvailable(): bool
     {
         $path = static::getPath();
-        foreach (['/index.html', '/app/preview.html'] as $entry) {
+        foreach (['/index.html', '/app/preview.html', '/app/embedding/manifest.json'] as $entry) {
             $file = $path . $entry;
             if (!is_file($file) || !is_readable($file) || !filesize($file)) {
                 return false;

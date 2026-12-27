@@ -28,6 +28,7 @@ test('Playground loads its fixture through the host and keeps both views opaque'
     const url = base + '/files/original/course.elpx';
     const calls = [];
     let pending;
+    let oversized = false;
     t.mock.method(globalThis, 'fetch', async (input, options) => {
         calls.push([String(input), options.mode]);
         if (input === base + '/api/exelearning/elp-data/3') {
@@ -40,7 +41,7 @@ test('Playground loads its fixture through the host and keeps both views opaque'
             }
             return reply;
         }
-        if (input === url) return new Response(archive);
+        if (input === url) return new Response(archive, oversized ? { headers: { 'Content-Length': 300 * 1024 * 1024 } } : {});
         if (String(input).endsWith('/exe-external-media-child.min.js')) return new Response('/* child */');
         return new Response(null, { status: 404 });
     });
@@ -90,6 +91,11 @@ test('Playground loads its fixture through the host and keeps both views opaque'
     assert.equal(older.signal.aborted, true);
     assert.equal(failed.signal.aborted, true);
 
+    oversized = true;
+    await reload();
+    assert.equal(frame.sources.at(-1), 'data:text/plain;charset=utf-8,Load%20failed');
+    assert.equal(errors.mock.calls.at(-1).arguments[1].code, 'PACKAGE_TOO_LARGE');
+
     const removed = pending = Promise.withResolvers();
     const last = reload();
     frame.remove();
@@ -98,8 +104,8 @@ test('Playground loads its fixture through the host and keeps both views opaque'
     removed.reject(new Error('Removed'));
     await last;
     assert.equal(removed.signal.aborted, true);
-    assert.equal(frame.sources.length, 2);
-    assert.equal(errors.mock.callCount(), 1);
+    assert.equal(frame.sources.length, 3);
+    assert.equal(errors.mock.callCount(), 2);
     assert.equal(timers.pending(), 1);
     other.remove();
     other.isConnected = false;
