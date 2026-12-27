@@ -60,6 +60,11 @@ class Module extends AbstractModule
     ];
 
     /**
+     * Media entities of eXeLearning files created by the current request.
+     */
+    private ?\WeakMap $newPackages = null;
+
+    /**
      * Retrieve the configuration array.
      *
      * @return array
@@ -305,6 +310,16 @@ class Module extends AbstractModule
             'api.create.post',
             [$this, 'handleMediaCreate']
         );
+
+        // Omeka creates the media uploaded with an item inside the request of
+        // the item, so for them it only triggers the event of the item.
+        foreach (['api.create.post', 'api.update.post'] as $event) {
+            $sharedEventManager->attach(
+                'Omeka\Api\Adapter\ItemAdapter',
+                $event,
+                [$this, 'handleItemSave']
+            );
+        }
 
         // Clean up extracted content when a media is removed. This is the
         // Doctrine lifecycle event, not an api.delete.* one, for the same
@@ -617,6 +632,12 @@ JS
                 $entity->setRenderer('exelearning_renderer');
             }
 
+            $request = $event->getParam('request');
+            if ($request && $request->getOperation() === Request::CREATE) {
+                $this->newPackages ??= new \WeakMap();
+                $this->newPackages[$entity] = true;
+            }
+
             // Saving the media is the retry. A failed extraction is remembered
             // so the admin view stops reattempting it on every render, which
             // would otherwise make the marker permanent; clearing it here gives
@@ -627,7 +648,6 @@ JS
             $this->clearProcessingError($entity);
 
             // Persist custom eXeLearning media settings from admin edit form.
-            $request = $event->getParam('request');
             if ($request && method_exists($request, 'getContent')) {
                 $content = $request->getContent();
                 if (is_array($content) && array_key_exists('exelearning_teacher_mode_visible', $content)) {
@@ -697,16 +717,45 @@ JS
      */
     public function handleMediaCreate(Event $event)
     {
+        $mediaId = $event->getParam('response')->getContent()->getId();
+        // A request with flushEntityManager => false has not saved it yet.
+        if ($mediaId) {
+            $this->processMedia($mediaId);
+        }
+    }
+
+    /**
+     * Process the eXeLearning files uploaded with an item.
+     *
+     * Only those of this request: older ones, which can be many in a batch
+     * edit, wait for the admin view of the media.
+     *
+     * @param Event $event
+     */
+    public function handleItemSave(Event $event)
+    {
+        foreach ($event->getParam('response')->getContent()->getMedia() as $media) {
+            // Without an id, a request with flushEntityManager => false has not saved it yet.
+            if (isset($this->newPackages[$media]) && $media->getId()) {
+                unset($this->newPackages[$media]);
+                $this->processMedia($media->getId());
+            }
+        }
+    }
+
+    /**
+     * Process the file of a new media, if it is an eXeLearning one.
+     *
+     * @param int $mediaId
+     */
+    protected function processMedia(int $mediaId): void
+    {
         $services = $this->getServiceLocator();
         $logger = $services->get('Omeka\Logger');
 
-        $response = $event->getParam('response');
-        $entity = $response->getContent();
-
-        // The api.create.post event provides an Entity, not a Representation.
+        // The api.*.post events provide an Entity, not a Representation.
         // Convert to Representation via API read for consistent method calls.
-        $mediaId = $entity->getId();
-        $logger->info(sprintf('ExeLearning: handleMediaCreate called for media %d', $mediaId));
+        $logger->info(sprintf('ExeLearning: processMedia called for media %d', $mediaId));
 
         try {
             $media = $services->get('Omeka\ApiManager')
