@@ -369,14 +369,24 @@ HTACCESS;
             return false;
         }
 
-        // Check for common eXeLearning files
-        $hasContent = $zip->locateName('contentv3.xml') !== false
-            || $zip->locateName('content.xml') !== false
-            || $zip->locateName('index.html') !== false;
+        $hasContent = self::hasPackageEntry($zip);
 
         $zip->close();
 
         return $hasContent;
+    }
+
+    /**
+     * Whether an open ZIP has one of the usual files of eXeLearning.
+     *
+     * @param ZipArchive $zip
+     * @return bool
+     */
+    public static function hasPackageEntry(ZipArchive $zip): bool
+    {
+        return $zip->locateName('contentv3.xml') !== false
+            || $zip->locateName('content.xml') !== false
+            || $zip->locateName('index.html') !== false;
     }
 
     /**

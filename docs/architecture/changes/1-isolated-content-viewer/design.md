@@ -42,8 +42,8 @@ test builds could leave temporary files. See [cleanup instructions](../../../pre
 
 ## Omeka S resource/media impact
 
-`Module::handleItemSave` handles nested uploads on item creation and update. It skips processed,
-failed and unrelated media. Direct media creation still uses the existing hook. Both paths use
+`Module::handleItemSave` handles nested uploads on item creation and update. It only processes the
+packages uploaded in the same request. Direct media creation still uses the existing hook. Both paths use
 the same extraction service and existing media metadata.
 
 ## Module configuration impact

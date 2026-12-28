@@ -102,6 +102,23 @@ class ZipSafetyTest extends TestCase
         ];
     }
 
+    /**
+     * The table is corpus/entry-names.json of https://github.com/ateeducacion/elpx-test-corpus, v0.6.1.
+     * PATH_TOO_DEEP is left out: extract() limits the folders it creates instead.
+     */
+    public function testEntryFiltersAgreeWithTheCorpus(): void
+    {
+        $names = json_decode(file_get_contents(__DIR__ . '/../../fixtures/entry-names.json'), true)['names'];
+        $this->assertNotEmpty($names);
+        foreach ($names as $n) {
+            if ($n['refuse'] === 'PATH_TOO_DEEP') {
+                continue;
+            }
+            $refused = ZipSafety::isUnsafeEntry($n['name']) || ZipSafety::isForbiddenEntry($n['name']);
+            $this->assertSame($n['refuse'] !== null, $refused, json_encode($n));
+        }
+    }
+
     // ------------------------------------------------------------------
     // isForbiddenEntry()
     // ------------------------------------------------------------------
@@ -155,6 +172,20 @@ class ZipSafetyTest extends TestCase
             'php trailing dot' => ['file.php.'],
             'php trailing space' => ['file.php '],
             'php backslash dir' => ['folder\\shell.PHP'],
+            // On Windows this suffix names the file itself.
+            'php stream' => ['shell.php::$DATA'],
+            'htaccess stream' => ['.htaccess::$DATA'],
+            'php stream and dot' => ['shell.php.::$DATA'],
+            'php trailing colon' => ['shell.php:'],
+            'php5 ini' => ['php5.ini'],
+            'php after a colon' => ['a/x:shell.php'],
+            'cgi after a colon' => ['a/b c:run.cgi'],
+            'shtm page' => ['page.shtm'],
+            'cshtml page' => ['assets/run.cshtml'],
+            'ashx handler' => ['assets/run.ashx'],
+            'asmx service' => ['assets/run.asmx'],
+            'fcgi script' => ['assets/run.fcgi'],
+            'stm include' => ['assets/run.stm'],
         ];
     }
 
@@ -172,6 +203,14 @@ class ZipSafetyTest extends TestCase
             'content xml' => ['content.xml'],
             'index html' => ['index.html'],
             'app js' => ['assets/app.js'],
+            'long chinese name' => ['a/' . str_repeat('微', 251) . '.png'],
+            'stm before pdf' => ['assets/datasheet.stm.pdf'],
+            'colon in a name' => ['assets/10:30.png'],
+            'code before colon' => ['assets/main.py: bucles.png'],
+            'colon before php' => ['assets/Tema 1: PHP.pdf'],
+            // eXeLearning names each page after its title.
+            'page titled php' => ['html/php.html'],
+            'page titled stm' => ['html/stm.html'],
             'style css' => ['assets/style.css'],
             'image svg' => ['assets/image.svg'],
             'readme txt' => ['assets/readme.txt'],

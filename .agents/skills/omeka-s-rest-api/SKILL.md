@@ -5,11 +5,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-rest-api
-    github-ref: refs/tags/v1.0.1
+    github-ref: refs/tags/v1.0.2
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 1e14ffc29c71e8aaaeea3d5cf1d60f97fffebbec
-    version: 1.0.1
+    github-tree-sha: 6155d59876d17b98538afe159d53999a45c56823
+    version: 1.0.2
 name: omeka-s-rest-api
 ---
 # Omeka S REST API
@@ -105,6 +105,8 @@ DELETE /api/items/123
 export OMEKA_URL=https://example.org/omeka-s OMEKA_KEY_IDENTITY=... OMEKA_KEY_CREDENTIAL=...   # keys optional, both or neither
 python3 scripts/omeka_api.py items --per-page 50 --max-pages 20 --envelope
 ```
+
+On confirmed 4.3+ installations forwarding Authorization, prefer `--basic-auth` with both key variables to keep secrets out of URLs. Verify access to a private record first. There is no automatic fallback. The default query mode supports older installations.
 
 It only issues GET requests, validates the URL and arguments, refuses to send credentials over plain `http://` (a loopback dev server needs `--allow-insecure-http`), never follows redirects for authenticated requests, and never prints credentials. Exit codes: 0 complete, 1 request or response error, 2 invalid arguments or environment, **3 truncated**: more pages exist than `--max-pages` allowed, and the partial result was printed. Never treat exit 3 as a complete export; with `--envelope` the output carries `truncated`, `pages_fetched` and `total_results`.
 

@@ -13,6 +13,7 @@ use ExeLearningTest\Doubles\FakeConfigController;
 use ExeLearningTest\Doubles\FakeElpFileService;
 use ExeLearningTest\Doubles\FakeHttpRequest;
 use ExeLearningTest\Doubles\FakeItem;
+use ExeLearningTest\Doubles\FakeItemEntity;
 use ExeLearningTest\Doubles\FakeMediaEntity;
 use ExeLearningTest\Doubles\FakeSourceOnlyEntity;
 use ExeLearningTest\Doubles\RecordingSettings;
@@ -960,38 +961,6 @@ class ModuleTest extends TestCase
         $this->assertNull($entity->renderer);
     }
 
-    public function testItemUploadsAreProcessedOnceBeforeFirstView(): void
-    {
-        $elp = new FakeElpFileService(null, false, false, false);
-        $module = new TestableModule(new TestServiceLocator([
-            'Omeka\Logger' => new Logger(),
-            'Omeka\ApiManager' => new FakeApiManager($this->makeMedia('course.elpx', 12)),
-            ElpFileService::class => $elp,
-        ]));
-        $item = new class {
-            public array $media = [];
-            public function getMedia(): array
-            {
-                return $this->media;
-            }
-        };
-        $item->media[] = new FakeMediaEntity('unrelated.png');
-        foreach ([[], ['exelearning_processed' => '1'], ['exelearning_extracted_hash' => 'old'],
-            ['exelearning_process_error' => 'Invalid ZIP']] as $data) {
-            $media = new FakeMediaEntity('course.elpx', 12, $data);
-            $media->setRenderer('exelearning_renderer');
-            $item->media[] = $media;
-        }
-        $module->handleItemSave(new Event('api.update.post', null, [
-            'request' => new FakeApiRequest([]),
-        ]));
-        $module->handleItemSave(new Event('api.create.post', null, [
-            'request' => new FakeApiRequest(['o:media' => [['o:ingester' => 'upload']]]),
-            'response' => new FakeApiResponse($item),
-        ]));
-        $this->assertSame(1, $elp->processCalls);
-    }
-
     public function testHandleMediaCreateProcessesTheUploadedFile(): void
     {
         $media = $this->makeMedia('course.elpx', 12);
@@ -1007,6 +976,51 @@ class ModuleTest extends TestCase
         $module->handleMediaCreate($this->createEvent($media, 12));
 
         $this->assertSame(1, $elp->processCalls);
+    }
+
+    /**
+     * Media uploaded with an item, as the item form does, do not trigger their own create event.
+     */
+    public function testHandleItemSaveProcessesOnlyThePackagesOfTheRequest(): void
+    {
+        $elp = new FakeElpFileService(null, false, false, false);
+        $module = new TestableModule(new TestServiceLocator([
+            'Omeka\Logger' => new Logger(),
+            'Omeka\ApiManager' => new FakeApiManager($this->makeMedia('course.elpx', 12)),
+            ElpFileService::class => $elp,
+        ]));
+        $hydrate = function (FakeMediaEntity $media, string $operation) use ($module): FakeMediaEntity {
+            $module->handleMediaHydrate(new Event('api.hydrate.post', null, [
+                'entity' => $media,
+                'request' => new FakeApiRequest([], $operation),
+            ]));
+            return $media;
+        };
+        $save = function (FakeMediaEntity ...$media) use ($module, $elp): int {
+            $before = $elp->processCalls;
+            $response = new FakeApiResponse(new FakeItemEntity($media));
+            $module->handleItemSave(new Event('api.update.post', null, ['response' => $response]));
+            return $elp->processCalls - $before;
+        };
+
+        $new = $hydrate(new FakeMediaEntity('course.elpx', 1), Request::CREATE);
+        $old = $hydrate(new FakeMediaEntity('course.elpx', 2), Request::UPDATE);
+        $image = $hydrate(new FakeMediaEntity('photo.png', 3), Request::CREATE);
+        $this->assertSame(1, $save($new, $old, $image));
+        // Not again when the item is saved later in the same process.
+        $this->assertSame(0, $save($new, $old, $image));
+
+        // With flushEntityManager => false, the media has no id yet and nothing may be written.
+        $this->assertSame(0, $save($hydrate(new FakeMediaEntity('course.elpx', null), Request::CREATE)));
+    }
+
+    public function testHandleMediaCreateWaitsForAMediaWithoutId(): void
+    {
+        $module = new TestableModule(new TestServiceLocator(['Omeka\Logger' => $logger = new Logger()]));
+
+        $module->handleMediaCreate($this->createEvent(null, null));
+
+        $this->assertSame([], $logger->getMessages());
     }
 
     public function testHandleMediaCreateSkipsNonExeLearningMedia(): void
@@ -1311,7 +1325,7 @@ class ModuleTest extends TestCase
     /**
      * @param object|null $media
      */
-    private function createEvent($media, int $mediaId): Event
+    private function createEvent($media, ?int $mediaId): Event
     {
         return new Event('api.create.post', null, [
             'response' => new FakeApiResponse(new FakeMediaEntity('x', $mediaId)),
