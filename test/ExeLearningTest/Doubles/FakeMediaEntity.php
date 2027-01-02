@@ -41,6 +41,11 @@ class FakeMediaEntity
         return $this->filename === '' ? null : $this->filename;
     }
 
+    public function getRenderer(): ?string
+    {
+        return $this->renderer;
+    }
+
     public function setRenderer(string $renderer): void
     {
         $this->renderer = $renderer;

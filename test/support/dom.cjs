@@ -471,6 +471,10 @@ class Element extends EventTargetDouble {
         return queryAll(this, selector);
     }
 
+    focus() {
+        this.ownerDocument.activeElement = this;
+    }
+
     click() {
         if (this.ownerDocument && this.ownerDocument._clicks) this.ownerDocument._clicks.push(this);
         this.dispatchEvent({ type: 'click', bubbles: true });

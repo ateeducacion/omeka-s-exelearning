@@ -68,64 +68,15 @@ $configScript = <<<SCRIPT
         window.__EXE_STATIC_MODE__ = true;
         window.__EXE_OMEKA_MODE__ = true;
 
-        // Approved style registry for the embedded editor. The editor
-        // merges disabledBuiltins/uploaded at bundle load time and
-        // refuses any install-from-content path while blockImportInstall
-        // is truthy. See exelearning/exelearning#1722.
-        //
-        // userStyles is the pre-existing ONLINE_THEMES_INSTALL flag the
-        // editor consults before showing the install-from-project modal;
-        // we mirror blockImportInstall onto it.
-        //
-        // The static editor boot sequence reassigns window.eXeLearning and
-        // window.eXeLearning.config repeatedly (the inline script in
-        // index.html resets the whole object, and app.bundle.js later
-        // parses config from a JSON string back into an object), so a
-        // plain assignment never reaches the editor. Wrap the injection
-        // in a self-restoring defineProperty getter/setter so the
-        // override and the userStyles mirror survive every reset.
-        (function() {
-            var OVERRIDE = {$themeOverrideJson};
-            function injectConfig(cfg) {
-                if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) return cfg;
-                cfg.themeRegistryOverride = OVERRIDE;
-                cfg.userStyles = OVERRIDE && OVERRIDE.blockImportInstall ? 0 : 1;
-                return cfg;
-            }
-            function trapConfig(target) {
-                if (!target || typeof target !== "object") return;
-                var stored = injectConfig(target.config);
-                try {
-                    Object.defineProperty(target, "config", {
-                        configurable: true,
-                        enumerable: true,
-                        get: function() { return stored; },
-                        set: function(v) { stored = injectConfig(v); }
-                    });
-                } catch (e) {
-                    target.config = stored;
-                }
-            }
-            var rootValue = window.eXeLearning;
-            trapConfig(rootValue);
-            try {
-                Object.defineProperty(window, "eXeLearning", {
-                    configurable: true,
-                    get: function() { return rootValue; },
-                    set: function(v) { rootValue = v; trapConfig(v); }
-                });
-            } catch (e) {
-                window.eXeLearning = rootValue || {};
-                trapConfig(window.eXeLearning);
-            }
-        })();
-
         // Embedding configuration for the editor.
         // The editor reads this in RuntimeConfig.fromEnvironment() and applies
         // basePath in App.initializeModeDetection(). UI hiding is done via
         // data attributes on <body> + CSS in main.scss.
         window.__EXE_EMBEDDING_CONFIG__ = {
+            themeRegistryOverride: {$themeOverrideJson},
             basePath: {$editorBaseUrlJs},
+            initialProjectUrl: window.__OMEKA_EXE_CONFIG__.elpUrl,
+            usePackageTheme: window.__OMEKA_EXE_CONFIG__.exportOnly === true,
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
             hideUI: {
@@ -134,44 +85,6 @@ $configScript = <<<SCRIPT
                 userMenu: true,
             },
         };
-
-        // Only the editor's preview worker (preview-sw.js) may register: the
-        // editor serves its new-tab (fullscreen) preview only through it, and
-        // stubbing it left that button dead (exelearning/exelearning issue
-        // 2773). Every other registration is rejected: the hidden export
-        // iframe (exportOnly, reachable by anonymous visitors) never needs a
-        // worker, and the editor's offline PWA worker (service-worker.js) has
-        // no place inside Omeka. The editor catches the rejection and falls
-        // back to the blob: preview, as it does where the worker cannot
-        // register at all (e.g. the Omeka S Playground). See ADR-74-01.
-        (function() {
-            if (!("serviceWorker" in navigator)) return;
-            var container = navigator.serviceWorker;
-            if (!container || typeof container.register !== "function") return;
-            var cfg = window.__OMEKA_EXE_CONFIG__ || {};
-            var allowPreview = !cfg.exportOnly;
-            var originalRegister = container.register.bind(container);
-            function scriptPath(scriptURL) {
-                try {
-                    return new URL(String(scriptURL), window.location.href).pathname;
-                } catch (e) {
-                    return "";
-                }
-            }
-            try {
-                container.register = function(scriptURL, options) {
-                    var path = scriptPath(scriptURL);
-                    if (allowPreview && /\/preview-sw\.js$/.test(path)) {
-                        return originalRegister(scriptURL, options);
-                    }
-                    return Promise.reject(new Error(
-                        "[Omeka Mode] Service worker registration disabled: " + path
-                    ));
-                };
-            } catch (e) {
-                // Non-writable in some embeds: leave the registration alone.
-            }
-        })();
 
         // Handle CSS/JS 404 errors gracefully
         (function() {
@@ -260,31 +173,6 @@ $omekaStyles = <<<STYLES
             margin: 0;
             padding: 0;
             overflow: hidden;
-        }
-
-        /* Omeka notification */
-        .omeka-exe-notification {
-            position: fixed;
-            top: 60px;
-            right: 10px;
-            z-index: 10001;
-            padding: 12px 20px;
-            border-radius: 4px;
-            font-size: 14px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-            transition: opacity 0.3s ease;
-        }
-        .omeka-exe-notification--success {
-            background: #00a32a;
-            color: white;
-        }
-        .omeka-exe-notification--error {
-            background: #d63638;
-            color: white;
-        }
-        .omeka-exe-notification--fade {
-            opacity: 0;
         }
     </style>
 STYLES;

@@ -64,6 +64,9 @@ class ModuleTest extends TestCase
         $this->assertIsArray($config);
         $this->assertArrayHasKey('controllers', $config);
         $this->assertArrayHasKey('router', $config);
+        $routes = $config['router']['routes'];
+        $this->assertArrayNotHasKey('exelearning-preview', $routes);
+        $this->assertArrayNotHasKey('preview-session', $routes['exelearning-api']['child_routes']);
     }
 
     public function testRendererIsRegisteredWhereOmekaResolvesTheRendererColumn(): void
@@ -1250,23 +1253,18 @@ class ModuleTest extends TestCase
         $this->assertStringContainsString('Open styles page', $html);
     }
 
-    /**
-     * The complementary branch (bundle present -> empty string) would need a
-     * real dist/static/ in the checkout. Fabricating one risks deleting a
-     * developer's actual build in tearDown, so it is left to the packaging
-     * checks in `make package` instead. See ADR-28-01 and ADR-32-01.
-     */
-    public function testRenderEditorStatusSectionWarnsWhenTheBundleIsMissing(): void
+    public function testRenderEditorStatusSectionExplainsTheCompatibilityRequirement(): void
     {
-        if (\ExeLearning\Service\EditorBundle::isAvailable()) {
-            $this->markTestSkipped('This checkout has a built editor bundle; nothing to warn about.');
-        }
-
         $module = new TestableModule();
         $html = $module->callRenderEditorStatusSection(new PhpRenderer());
 
+        if (\ExeLearning\Service\EditorBundle::isAvailable()) {
+            $this->assertSame('', $html);
+            return;
+        }
         $this->assertStringContainsString('exelearning-editor-status', $html);
-        $this->assertStringContainsString('does not include the embedded editor', $html);
+        $this->assertStringContainsString('embedded editor with isolated preview', $html);
+        $this->assertStringContainsString('make build-editor', $html);
     }
 
     public function testHandleConfigFormPersistsSanitizedValues(): void

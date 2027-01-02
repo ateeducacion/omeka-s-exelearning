@@ -22,7 +22,7 @@ endif
 
 .PHONY: help check-docker check-bun up upd down pull build lint fix shell clean seed \
         fetch-editor-source build-editor build-editor-no-update clean-editor \
-        package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
+        verify-player verify-reader check-editor package generate-pot update-po check-untranslated compile-mo i18n test test-js test-coverage \
         architecture-records architecture-check
 
 # ============================================================================
@@ -208,7 +208,17 @@ test:
 	@echo "Running unit tests..."
 	@"vendor/bin/phpunit" -c test/phpunit.xml
 
-test-js:
+PLAYER_BUILD_HASH := 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
+verify-player:
+	@node asset/js/exe_external_media/verify.mjs asset/js/exe_external_media --build-hash $(PLAYER_BUILD_HASH)
+
+EDITOR_SOURCE_DIR ?= ../exelearning
+
+verify-reader:
+	@cmp "$(EDITOR_SOURCE_DIR)/public/app/embedding/EmbeddingClient.js" asset/js/EmbeddingClient.js
+	@cmp "$(EDITOR_SOURCE_DIR)/public/app/embedding/package-reader.min.js" asset/js/package-reader.js
+
+test-js: verify-player
 	@echo "Running JavaScript tests..."
 	@node --test test/*.test.cjs
 
@@ -253,6 +263,11 @@ test-coverage:
 # Packaging
 # ============================================================================
 
+# The editor and published viewer must ship the same verified player.
+check-editor: verify-player
+	@node asset/js/exe_external_media/verify.mjs --editor dist/static --build-hash $(PLAYER_BUILD_HASH)
+	@cmp asset/js/exe_external_media/exe-external-media.manifest.json dist/static/app/common/exe_external_media/dist/exe-external-media.manifest.json
+
 package:
 	@if [ -z "$(VERSION)" ]; then \
 		echo "Error: VERSION not specified. Use 'make package VERSION=1.2.3'"; \
@@ -266,16 +281,7 @@ package:
 		echo "Error: VERSION '$(VERSION)' must be X.Y.Z or X.Y.Z-(alpha|beta|rc).N (Omeka S cannot parse other labels, see ADR-40-01)." >&2; \
 		exit 1; \
 	fi
-	@# The embedded editor is a release artifact (ADR-28-01): never produce a
-	@# package without a valid bundled editor.
-	@if [ ! -r dist/static/index.html ]; then \
-		echo "Error: dist/static/index.html is missing or unreadable. Build the editor with 'make build-editor' before packaging." >&2; \
-		exit 1; \
-	fi
-	@if [ ! -d dist/static/app ] && [ ! -d dist/static/libs ] && [ ! -d dist/static/files ]; then \
-		echo "Error: dist/static/ is missing the expected editor asset directories (app/, libs/ or files/)." >&2; \
-		exit 1; \
-	fi
+	@$(MAKE) check-editor
 	@if [ ! -f .editor-version ] || [ -z "$$(tr -d '[:space:]' < .editor-version)" ]; then \
 		echo "Error: .editor-version is missing or empty; it must name the bundled editor version." >&2; \
 		exit 1; \
@@ -396,12 +402,14 @@ help:
 	@echo "  lint                   - Run PHP linter (PHP_CodeSniffer) + architecture-check"
 	@echo "  fix                    - Automatically fix PHP code style issues"
 	@echo "  test                   - Run unit tests with PHPUnit"
+	@echo "  verify-reader          - Compare the editor client and Playground reader with EDITOR_SOURCE_DIR"
 	@echo "  test-js                - Run the JavaScript tests with the Node.js test runner"
 	@echo "  test-coverage          - Run tests with coverage report (requires xdebug/pcov)"
 	@echo "  architecture-records   - Print the ADR and change indexes"
 	@echo "  architecture-check     - Validate architecture record identifiers/metadata"
 	@echo ""
 	@echo "Packaging:"
+	@echo "  check-editor           - Verify the bundled editor and both copies of the media player"
 	@echo "  package VERSION=x.y.z  - Generate a .zip package of the module"
 	@echo ""
 	@echo "Translations (i18n):"

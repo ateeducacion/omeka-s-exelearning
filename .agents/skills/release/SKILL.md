@@ -10,7 +10,8 @@ Confirm the requested version is a valid release value; pass it as one quoted Ma
 execute raw skill arguments as shell text. Packaging is not permission to publish a release.
 
 1. Run `make lint` and `make test-coverage`; report any unavailable coverage driver.
-2. Use a clean isolated checkout for the version-mutating recipe: `make package VERSION=X.Y.Z`.
+2. In a clean isolated checkout run `make check-editor` against the [paired build](../../../docs/preview-serving-contract.md#editor-compatibility)
+   before the version-mutating recipe: `make package VERSION=X.Y.Z`.
 3. Inspect the ZIP: `ExeLearning/` root, module config and required runtime files, bundled editor in
    `dist/static/`, and no `.agents`, `.claude`, tests, credentials or development checkout.
 4. Verify the packaged version and editor payload; check that the original working tree is unchanged.

@@ -53,16 +53,14 @@ msgstr ""
 msgid "Embedded Editor"
 msgstr "Editor integrado"
 
-#: Module.php:879 src/Controller/EditorController.php:80
+#: src/Service/EditorBundle.php:18
 msgid ""
-"This installation does not include the embedded editor, so editing "
-"eXeLearning content is disabled. Official release packages include it; "
-"development checkouts must build it with \"make build-editor\"."
+"Editing requires an embedded editor with isolated preview. Install a "
+"compatible module package or build a matching editor with \"make build-editor\"."
 msgstr ""
-"Esta instalación no incluye el editor integrado, por lo que la edición de "
-"contenido eXeLearning está desactivada. Los paquetes de las versiones "
-"oficiales lo incluyen; las copias de desarrollo deben compilarlo con «make "
-"build-editor»."
+"Para editar se necesita un editor integrado con vista previa aislada. "
+"Instala una versión compatible del módulo o compila el editor correspondiente "
+"con «make build-editor»."
 
 #: view/exelearning/admin/media-show.phtml:21
 msgid ""
@@ -242,6 +240,11 @@ msgstr "Descargando archivo..."
 msgid "Importing content..."
 msgstr "Importando contenido..."
 
+#: view/exelearning/viewer.phtml:21
+#: src/Media/FileRenderer/ExeLearningRenderer.php:85
+msgid "Error loading project. Try again."
+msgstr "Error al cargar el proyecto. Inténtalo de nuevo."
+
 #: src/Controller/EditorController.php:118
 #: src/Controller/EditorController.php:262
 msgid "Error loading project"
@@ -280,12 +283,8 @@ msgid "Download failed. Please try again."
 msgstr "La descarga ha fallado. Por favor, inténtelo de nuevo."
 
 #: src/Service/DownloadFormats.php:268
-msgid ""
-"This format requires the embedded editor, which is not included in this "
-"installation."
-msgstr ""
-"Este formato requiere el editor integrado, que no está incluido en esta "
-"instalación."
+msgid "This format requires a compatible embedded editor."
+msgstr "Este formato requiere un editor integrado compatible."
 
 #: src/Media/FileRenderer/ExeLearningRenderer.php:123
 msgid "Open in new window"

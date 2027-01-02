@@ -945,6 +945,8 @@ class EditorControllerTest extends TestCase
         $this->assertSame('https://example.com/omeka-s/api/exelearning/save/123', $config['saveEndpoint']);
         $this->assertSame('https://example.com/omeka-s/modules/ExeLearning/dist/static', $config['editorBaseUrl']);
         $this->assertNotSame('', $config['csrfToken']);
+        $this->assertArrayNotHasKey('previewToken', $config);
+        $this->assertArrayNotHasKey('previewSnapshot', $config);
         $this->assertSame('en', $config['locale']);
         $this->assertSame('Teacher', $config['userName']);
         $this->assertSame(7, $config['userId']);
@@ -1029,6 +1031,8 @@ class EditorControllerTest extends TestCase
         // Anonymous export must not leak the save endpoint, CSRF token or user data.
         $this->assertArrayNotHasKey('saveEndpoint', $config);
         $this->assertArrayNotHasKey('csrfToken', $config);
+        $this->assertArrayNotHasKey('previewToken', $config);
+        $this->assertArrayNotHasKey('previewSnapshot', $config);
         $this->assertArrayNotHasKey('userName', $config);
         $this->assertArrayNotHasKey('userId', $config);
     }

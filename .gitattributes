@@ -32,3 +32,5 @@ Makefile                 export-ignore
 phpunit.xml              export-ignore
 renovate.json            export-ignore
 test.php                 export-ignore
+
+/asset/js/package-reader.js linguist-generated=true

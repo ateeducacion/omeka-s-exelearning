@@ -91,13 +91,10 @@ Three rules this module already enforces; keep them intact.
    extracted content is served by `ContentController::serveAction`, which
    validates the 40-hex-character SHA1, rejects `..`, and sets the CSP and
    `X-Content-Type-Options` headers.
-2. **State-changing endpoints validate CSRF** via `CsrfValidationTrait`, which
-   reads the token from the `csrf` POST field, the `X-CSRF-Token` header, or the
-   `csrf` query parameter, and validates it with `Laminas\Validator\Csrf`
-   (`name => 'csrf'`). A missing token is a rejection, never a skip.
-3. **Authorisation is separate from CSRF.** After the token check, ask the ACL:
-   `$acl->userIsAllowed('Omeka\Entity\Media', 'update')`. A valid token proves
-   the request came from your page, not that the user may perform the action.
+2. **Validate CSRF** with `CsrfValidationTrait`. Accept the `csrf` POST field or the
+   `X-CSRF-Token` header. Reject missing tokens. Keep tokens out of URLs
+   and the anonymous export configuration.
+3. **Check the media permission** with `EditPermission::userCanEdit()` on each write.
 
 ## Base paths and the Playground
 

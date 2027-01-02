@@ -80,24 +80,18 @@
     background: white;
 }
 
-.exelearning-iframe:fullscreen {
-    width: 100vw;
-    height: 100vh;
+.exelearning-player:fullscreen .exelearning-iframe,
+.exelearning-detached .exelearning-iframe {
+    height: 100vh !important;
 }
 
-.exelearning-iframe:-webkit-full-screen {
-    width: 100vw;
-    height: 100vh;
+.exelearning-player:-webkit-full-screen .exelearning-iframe {
+    height: 100vh !important;
 }
 
-.exelearning-iframe:-moz-full-screen {
-    width: 100vw;
-    height: 100vh;
-}
-
-.exelearning-iframe:-ms-fullscreen {
-    width: 100vw;
-    height: 100vh;
+.exelearning-detached {
+    margin: 0;
+    overflow: hidden;
 }
 
 /* ==========================================================================

@@ -1,7 +1,7 @@
 ---
 id: ADR-74-01
 title: "Let only the editor's preview worker register, and never in the export iframe"
-status: Proposed
+status: Superseded
 date: 2026-12-01
 tracking_issue: 74
 deciders:
@@ -16,7 +16,7 @@ related:
   adrs:
     - ADR-39-02
 supersedes: []
-superseded_by: []
+superseded_by: [ADR-1-01]
 ai_assistance:
   tool: "Claude Code"
   model: "claude-opus-5-5"

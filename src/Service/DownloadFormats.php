@@ -265,7 +265,7 @@ final class DownloadFormats
         $icon = $isPrimary ? '<span class="o-icon-exelearning-download" aria-hidden="true"></span>' : '';
 
         $title = $disabled
-            ? $view->escapeHtmlAttr($view->translate('This format requires the embedded editor, which is not included in this installation.'))
+            ? $view->escapeHtmlAttr($view->translate('This format requires a compatible embedded editor.'))
             : '';
 
         if ($fmt['id'] === 'elpx') {

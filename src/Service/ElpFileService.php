@@ -17,6 +17,9 @@ use ZipArchive;
  */
 class ElpFileService
 {
+    /** Shared by the viewer, the detached tab and the HTML response policy. */
+    public const SANDBOX = 'allow-scripts allow-forms allow-downloads';
+
     /** Apache rules that block direct access to extracted/uploaded content. */
     public const DENY_ALL_HTACCESS = <<<'HTACCESS'
 # Security: Block direct access to eXeLearning extracted content
